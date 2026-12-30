@@ -93,13 +93,15 @@ Since 2026-12-30 the plugin runs only on firmware major version 4. The engine's
 `/mnt/onboard/.kobo/version`. A version is three numbers with points, and only
 the first must be 4. It decides once per start of Nickel and, if the answer is
 no, writes the reason once to `last-error.log`. The first field of that file is
-the serial number, so the log never quotes the file. Nothing of this was tried on
-a device **[U]**.
+the serial number, so the log never quotes the file. On the Clara the build of
+2026-12-30 opened books as before, so the version is read and accepted **[T]**.
+Standing aside is not tried on a device **[U]**.
 
 - On another major version, or if the version cannot be read, the plugin passes
   every book on to Nickel's own function and calls nothing else of Nickel's.
 - The format of the file is from Kobalt's `device_version.h` (MIT) **[S]** and
-  public reports **[P]**. The file on the user's Clara was not read **[U]**.
+  public reports **[P]**. The file on the user's Clara, read over USB on
+  2026-12-30, has six fields, and the third is `4.46.23852` **[T]**.
 - By public reports, firmware 5 and 6 run Qt 6 **[P]**. The plugin is linked
   against Qt 5, so there it is most likely never loaded at all, and writes
   nothing. That is inferred, not tried **[U]**.
@@ -774,8 +776,9 @@ InkView gives screen, input and sleep.
   the Q there is no public example. By the machine code of both kits' InkView the
   text is built from the model and the content of `/ebrmain/.version` **[S]**.
   Since 2026-12-30 tReader looks the function up as optional and
-  [runs only on its major version](design.md#pocketbook). Not tried on either
-  reader **[U]**.
+  [runs only on its major version](design.md#pocketbook). On 2026-12-30 both
+  readers opened books as before with it, so the text has this form on the Q and
+  on the user's Era Lite as well **[T]**. The text itself was not noted.
 
 - Read in both headers on 2026-12-28 **[S]**: besides `EVT_KEYPRESS` there are
   `EVT_KEYPRESS_EXT` 40, `EVT_KEYRELEASE_EXT` 41 and `EVT_KEYREPEAT_EXT` 42,

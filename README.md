@@ -87,9 +87,8 @@ These are the readers that I own and use. tReader supports no others.
 | PocketBook Era Lite | 6        | 6, exact version unknown | 1264 x 1680 |
 | PocketBook Q        | 7        | 7.0.284                  | 788 x 1576  |
 
-The firmware check is new and has not run on a reader yet. Until then, a
-version of tReader with the check may refuse books on a supported reader. The
-message names the firmware version that it found.
+The check has run on these three readers, where it lets tReader open books.
+What tReader does on another firmware version has not been tried on a reader.
 
 tReader checks the firmware version of the reader. If the first number differs
 from the one in the table, tReader stands aside. On the Kobo, all books then

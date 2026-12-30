@@ -9,7 +9,7 @@ package of its own, and the package for one model must not go on the other.
 tReader runs only on firmware major version @FIRMWARE@. On another major
 version, or if tReader cannot read the version, it shows a page with the reason
 instead of the book, and notes the reason in `system/treader/last-error.log`.
-This check has not been tried on a reader.
+That page has not been tried on a reader.
 
 You get this package from the
 [releases page](https://github.com/ThorstenRhau/treader/releases), or you build

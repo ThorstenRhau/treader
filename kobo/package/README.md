@@ -10,7 +10,7 @@ with `4.`. You find your version under More, Settings, Device information. On
 another major version, or if tReader cannot read the version, it stands aside:
 every book opens in Kobo's own reader, and `.adds/treader/last-error.log` says
 why. On firmware 5 or 6 the Clara most likely does not load tReader at all, and
-then nothing is written. This check has not been tried on a Clara.
+then nothing is written. Standing aside has not been tried on a Clara.
 
 You get this package from the
 [releases page](https://github.com/ThorstenRhau/treader/releases), or you build

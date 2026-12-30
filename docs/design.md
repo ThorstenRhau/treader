@@ -1626,9 +1626,12 @@ only **[S]**, so JPEG decoding will be slower here.
 - hypher's patterns have licences of their own, not all the crate's. The Slovak
   file in hypher 0.1.8 states GPL version 2 or later. Its source project,
   tex-hyphen, changed it to MIT on 2026-02-18, and hypher took that over after
-  0.1.8, with the compiled patterns unchanged **[S]**. `LICENSES.txt` in the
-  packages prints both headers and says so. The clean fix is the next hypher
-  release.
+  0.1.8. The compiled Slovak patterns in the crate of 0.1.8 are the same file,
+  byte for byte, as at hypher's commit with the new licence, compared on
+  2026-12-30 **[T]**. The user decided that day to use them under the MIT
+  licence, so they do not hold back a release. `LICENSES.txt` in the packages
+  prints both headers and says so. The next hypher release brings the new
+  header itself.
 
 **We write ourselves:** line and page breaking, the glyph rasteriser and the
 glyph cache. **Rejected:** parley does not hyphenate yet **[S]**, and we found
@@ -1842,8 +1845,9 @@ Done on 2026-12-30: the licence texts are in the packages
 
 Not tried:
 
-- On all three devices: the [firmware check](trials.md#the-firmware-check-to-try)
-  of 2026-12-30.
+- On all three devices: that tReader stands aside on another firmware version.
+  The [firmware check](trials.md#the-firmware-check-to-try) of 2026-12-30 itself
+  ran on all three that day, and books opened as before.
 - On the Clara: a broken book, the build that fails at every book, and what else
   the plugin's section lists as [not tried](integration.md#tried-on-the-clara).
   The [steps to try](trials.md#to-try-on-the-clara) are listed separately.
@@ -2160,7 +2164,9 @@ default. Choices made while building it:
   program then reads no settings, touches no light and leaves the library's
   database alone. It asks InkView's
   [`GetSoftwareVersion`](integration.md#inkview). An unreadable text or a missing
-  function counts as another version. Not tried on either reader **[U]**.
+  function counts as another version. On both readers the build of 2026-12-30
+  opened books as before, so the version is read and accepted **[T]**. The page
+  for another version is not tried on a reader **[U]**.
 - **The launcher** sets the tunable and runs the program. If InkView does not
   load, the program ends with 3, a failure like any other. What the program
   prints stays in `/tmp` unless it ends with a failure.
@@ -2281,7 +2287,9 @@ Settled on 2026-12-29:
     reader, and a PocketBook shows the reason instead of the book (the user,
     2026-12-30, which replaces the decision not to check). A version is three
     numbers with points, and only the first must match. Later releases may
-    support more versions. Not tried on a device **[U]**.
+    support more versions. On 2026-12-30 all three devices opened books as
+    before with this check **[T]**. Standing aside is not tried on a device
+    **[U]**.
 12. Every package carries `LICENSES.txt`, with the licence texts of everything in
     its programs (2026-12-30, before the builds are shared).
 13. Lines do not break after thin and hair spaces. It was built and taken out
