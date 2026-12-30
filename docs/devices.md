@@ -93,6 +93,13 @@ install that day showed in [what the user then saw](#treader-on-the-clara).
   the Clara, with a matching checksum, and the drive was ejected. `broken.epub`
   was not copied. The user found that all that is new in it
   [works](history.md#tried-on-the-clara).
+- Later on 2026-12-30 a package with the
+  [firmware check](integration.md#firmware-version) was installed, and the user
+  found that it works as before. The drive then had no `last-error.log` and no
+  `tReader_*.log`. After that the package of the tag `v0.3.0` was copied, with
+  matching bytes, `.kobo/._KoboRoot.tgz` was deleted and the drive was ejected
+  **[T]**. `broken.epub` was not copied either time. What the user saw of
+  `v0.3.0` itself was not reported.
 - After a clean-up of the drive on 2026-12-28, `.adds/treader`
   held exactly `enabled`, `places`, `settings.txt`, `bookmarks`, `book-fonts`
   and the folder `cache`, and `last-error.log` comes only after an error. The
@@ -289,6 +296,21 @@ On 2026-12-30 the program of the tag `v0.2.0`, built with
 readers, with matching bytes. The two launchers and `snapshot` on them were
 already those of the tag. The user found that v0.2.0 works well on all three
 devices **[T]**. What was tried with it was not reported.
+
+Later on 2026-12-30 a program with the
+[firmware check](integration.md#inkview) and its two launchers were copied to
+both readers, and the user found that it works as before on both. Afterwards
+`last-error.log` had no new line on either **[T]**. Then the three files of the
+tag `v0.3.0` were copied to both, with matching bytes, and the old `trial.log`
+and `snapshot` were deleted from `system/treader` on both. `broken.epub` was
+not copied and `treader-setup` was not run, because tReader was already the
+first program for EPUB. What the user saw of `v0.3.0` itself was not reported.
+
+Each of these copies with `cp -X` left a `._` file beside each of the three
+files, on both readers **[T]**. `treader-setup` and the commands of the
+package's guide remove them. After a copy by hand, delete
+`applications/._treader.app`, `system/bin/._treader.app` and
+`system/treader/._treader` before the drive is ejected.
 
 What follows was read on
 2026-12-28 in manuals, in sources, in the build kit and in public reports, or

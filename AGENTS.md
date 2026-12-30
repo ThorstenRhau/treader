@@ -161,7 +161,10 @@ One Cargo workspace. Parts are added when they have content.
   minutes. Their output must never contain titles, paths or text.
 - A program that works on a real library gets a write-protected copy, never the
   original. On 2026-12-28 a review program wrote into a library and overwrote a
-  book.
+  book. Where only the original is at hand, run the program under a sandbox
+  that refuses every write below the folder, as
+  [the run of 2026-12-30](docs/measurements.md#limits-against-hostile-books-2026-12-30)
+  did.
 - `cargo run --release --example render -- <book> <spine item> <page> <image>`
   draws a page, and `--example draw -- <book> <spine item> <page>` measures it.
   Both count from 0. Keep images of real books out of the repository.
@@ -255,7 +258,7 @@ dates. Record measurements in `docs/measurements.md` and device facts in
 when a decision changes. Two branches that each add a section at the end of
 `docs/measurements.md` conflict when the second is applied.
 
-The repository is meant to be public (the user, 2026-12-30). Keep out of every
+The repository is public since 2026-12-30 (the user). Keep out of every
 file: how many books the user's library holds and numbers that give it away,
 the ids of books in it, where the books come from, the user's words as a quote,
 and the clock times of the user's sessions. Give a count of more than 200 books
@@ -280,6 +283,10 @@ subject.
 Commits are signed through 1Password. If signing fails, report it. Never commit
 unsigned.
 
+On GitHub, `main` refuses force pushes and deletion, for the owner too, so a
+pushed commit stays. Secret scanning with push protection is on, and a workflow
+run for anyone from outside waits for the owner's approval.
+
 ## Versions
 
 A version is a signed, annotated tag `vMAJOR.MINOR.PATCH` on `main`, as in the
@@ -293,3 +300,19 @@ and the three build scripts give it to the build as `TREADER_VERSION`, which
 else holds a version: the `version` in each `Cargo.toml` stays `0.1.0`. Build
 what goes on a device for longer than a trial from the commit of a tag, without
 changes, so that the tab shows the tag alone.
+
+A release on GitHub belongs to a tag and is made when the user says so, after
+the tag's build was tried on the three devices. Its text is the lines of the
+tag and a table of which file is for which reader and firmware. It holds one
+zip file for each reader, made with `zip -r -X` from the packages that the two
+build scripts wrote at the tag, as for `v0.3.0`:
+
+| File                                         | Folder in it       |
+| -------------------------------------------- | ------------------ |
+| `treader-<version>-kobo-clara-bw.zip`        | `treader-clara-bw` |
+| `treader-<version>-pocketbook-era-lite.zip`  | `era-lite-reader`  |
+| `treader-<version>-pocketbook-q.zip`         | `q-reader`         |
+
+The PocketBook guides name their folder, so keep those two names. Before the
+upload, see that no archive holds a `._` file, `.DS_Store` or a path of the
+home folder, and after it, that GitHub's checksums match the local ones.

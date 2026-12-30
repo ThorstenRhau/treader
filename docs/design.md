@@ -1778,6 +1778,10 @@ Two later reviews for simplicity went over the PocketBook code (`608efbe`,
 - **The Nickel plugin:** the C interface has unit tests. The C++ part has none,
   because Qt 5 is not on the Mac. `scripts/build-plugin` checks both libraries,
   and [the trials](trials.md#to-try-on-the-clara) list what to try on the Clara.
+- **The firmware version of a PocketBook build:** no test or check notices a
+  wrong `BUILT_FOR` in `pocketbook/src/firmware.rs`. A review on 2026-12-30
+  swapped the two values and all tests passed **[T]**. Such a build refuses
+  every book on that reader, so a trial on both readers shows it.
 - **The PocketBook reader:** no test reaches
   `pocketbook/src/bin/treader/run.rs` or the calls of InkView, so these
   breakages pass every check and only a trial on a device shows them: asking for

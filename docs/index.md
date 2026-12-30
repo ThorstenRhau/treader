@@ -26,4 +26,5 @@
 
 The public repository starts with one commit, which holds the state of the
 work until then. The commit ids and the tags `v0.1.0` and `v0.2.0` that these
-documents name belong to that earlier history, which is not published.
+documents name belong to that earlier history, which is not published. The
+owner keeps it in the private repository `treader-archive`.

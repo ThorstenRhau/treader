@@ -2551,6 +2551,16 @@ counts of books, characters, pages, lines, lines that are too wide and lines
 that end with a hyphen, so no book is refused and no line moved. The whole run
 took 111.2 s before and 111.7 s after, and the slowest book 343 and 345 ms.
 
+Both runs read the library itself, not a copy, under a sandbox of macOS that
+refuses every write below its folder. A write, a new file and a delete below a
+folder were each refused with "Operation not permitted" when tried **[T]**:
+
+```sh
+sandbox-exec -p \
+  '(version 1)(allow default)(deny file-write* (subpath "<folder>"))' \
+  <command>
+```
+
 ### Nesting depth
 
 Measured by raising the depth of a made-up file, before the limit: the largest

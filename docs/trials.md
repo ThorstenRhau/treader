@@ -266,8 +266,10 @@ An earlier version of tReader left `last-lookup.txt`, `dictionary-trial.log`,
 ## The firmware check, to try
 
 Added on 2026-12-30. That day a build with the check opened books as before on
-the Clara, the Q and the Era Lite **[T]**. The logs were not looked at
-afterwards, and the last paragraph, standing aside, is not tried **[U]**.
+the Clara, the Q and the Era Lite **[T]**. Read over USB afterwards, the Clara
+had no `last-error.log` and no `tReader_*.log`, and `last-error.log` on both
+PocketBooks had no new line **[T]**. The last paragraph, standing aside, is not
+tried **[U]**.
 
 On the Clara, with tReader installed and switched on:
 
