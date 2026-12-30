@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Prints the test coverage of each file. Extra arguments go to cargo llvm-cov,
+# for example --html.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+# The toolchain has no llvm-tools component. Homebrew's LLVM works as long as
+# its major version is the one that "rustc -vV" shows.
+PATH="$(brew --prefix rustup)/bin:$PATH"
+LLVM_COV="$(brew --prefix llvm)/bin/llvm-cov"
+LLVM_PROFDATA="$(brew --prefix llvm)/bin/llvm-profdata"
+export LLVM_COV LLVM_PROFDATA
+
+cargo llvm-cov nextest --locked "$@"

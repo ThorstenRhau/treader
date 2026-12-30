@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Writes an EPUB with one chapter of about 265,000 characters, for the
+# benchmark. The text is number 145 at Project Gutenberg, which is in the public
+# domain.
+#
+#   scripts/long-chapter <file>
+set -euo pipefail
+
+out=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
+folder=$(mktemp -d)
+trap 'rm -r "$folder"' EXIT
+cd "$folder"
+
+curl -sSfL -o text.txt https://www.gutenberg.org/cache/epub/145/pg145.txt
+echo "dc2e0107e6ae07e8e33da934b2ec4e8e600826a2e0cd48df265119cd02e5fb50  text.txt" |
+  shasum -a 256 -c -
+
+mkdir META-INF
+cat >META-INF/container.xml <<'END'
+<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0">
+<rootfiles><rootfile full-path="book.opf" media-type="application/oebps-package+xml"/></rootfiles>
+</container>
+END
+cat >book.opf <<'END'
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id">
+<metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">long-chapter</dc:identifier>
+<dc:title>Long chapter</dc:title><dc:language>en</dc:language></metadata>
+<manifest><item id="a" href="chapter.xhtml" media-type="application/xhtml+xml"/></manifest>
+<spine><itemref idref="a"/></spine></package>
+END
+
+# One paragraph per record, from the first chapter on. The limit is in bytes.
+{
+  echo '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Long chapter</title></head><body>'
+  tr -d '\r' <text.txt | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' | awk '
+    BEGIN { RS = "" }
+    /^CHAPTER I\./ { started = 1 }
+    started && length_so_far < 269000 {
+      gsub(/\n/, " ")
+      length_so_far += length($0)
+      print "<p>" $0 "</p>"
+    }'
+  echo '</body></html>'
+} >chapter.xhtml
+
+rm -f "$out"
+zip -q -X "$out" META-INF/container.xml book.opf chapter.xhtml

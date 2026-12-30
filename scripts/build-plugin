@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# Builds the Nickel plugin for the Kobo Clara BW and puts all that the user
+# needs into a new folder. Needs kobuild, see "Building" in docs/integration.md.
+#
+#   scripts/build-plugin [--panic] <new folder>
+#
+# With --panic, the plugin fails at every book. This is only for the test
+# that Nickel survives it.
+set -euo pipefail
+export LC_ALL=C
+
+features=()
+if [[ ${1-} == --panic ]]; then
+  features=(--features panic)
+  shift
+fi
+[[ $# == 1 ]] || { echo "usage: $0 [--panic] <new folder>" >&2; exit 2; }
+mkdir "$1"
+out=$(cd "$1" && pwd)
+cd "$(dirname "$0")/.."
+
+sdk=${KOBUILD_HOME:-$HOME/.local/share/kobuild/sdk}/current
+qt=$sdk/qt5
+include=$qt/sysroot/usr/include
+target=armv7-unknown-linux-gnueabihf
+# Without links, so that the relative include that moc writes resolves.
+build=$(mktemp -d)
+build=$(cd "$build" && pwd -P)
+# After an error the new folder is still empty, and goes too.
+trap 'rm -r "$build"; rmdir "$out" 2>/dev/null || true' EXIT
+
+fail() {
+  echo "$*" >&2
+  exit 1
+}
+
+# --- The two libraries
+
+PATH="$(brew --prefix rustup)/bin:$PATH"
+# The menu shows it.
+TREADER_VERSION=$(scripts/version)
+export TREADER_VERSION
+# A panic is written into last-error.log with the file it is from, which for a
+# crate is under the home folder and so names the user of this computer.
+RUSTFLAGS="-C target-cpu=cortex-a53 --remap-path-prefix=$HOME=/home" \
+  cargo build --release --locked -p kobo --target "$target" ${features[@]+"${features[@]}"}
+
+flags=(-O2 -fPIC -fvisibility=hidden -Wall -Wextra -DQT_NO_DEBUG -I kobo/nickelhook
+  -isystem "$include" -isystem "$include/QtCore" -isystem "$include/QtGui"
+  -isystem "$include/QtWidgets")
+# The compiler of the SDK keeps .rel.plt right after .rel.dyn. With "now" a
+# missing symbol makes the loading fail, and not a call much later.
+link=(-shared "-Wl,-z,now,--no-undefined,--gc-sections")
+
+"$sdk/tools-5.2.1/libexec/moc" "-I$include" "-I$include/QtCore" "-I$include/QtGui" \
+  kobo/nickelhook/nhplugin.h -o "$build/nhplugin.cpp"
+# The warnings in NickelHook's own file are known and harmless.
+"$qt/bin/kobo-cc" -std=gnu11 "${flags[@]}" -w -c kobo/nickelhook/nh.c -o "$build/nh.o"
+"$qt/bin/kobo-c++" -std=gnu++11 "${flags[@]}" -Wno-missing-field-initializers "${link[@]}" \
+  -Wl,-soname,libtreader.so,--version-script=kobo/plugin/plugin.map \
+  "$build/nh.o" "$build/nhplugin.cpp" kobo/plugin/plugin.cpp \
+  -lQt5Widgets -lQt5Gui -lQt5Core -ldl -lpthread -o "$build/libtreader.so"
+"$qt/bin/kobo-cc" "${link[@]}" \
+  -Wl,-soname,libtreader_engine.so,--version-script=kobo/plugin/engine.map \
+  -Wl,--whole-archive "target/$target/release/libkobo.a" -Wl,--no-whole-archive \
+  -lgcc_s -ldl -lpthread -lm -o "$build/libtreader_engine.so"
+
+# --- Checks
+
+libraries=("$build/libtreader.so" "$build/libtreader_engine.so")
+"$qt/bin/llvm-strip" "${libraries[@]}"
+for library in "${libraries[@]}"; do
+  ! grep -q -F "$HOME" "$library" || fail "${library##*/} holds paths under $HOME"
+done
+# The order of the tables, and all versioned symbols against glibc 2.19 and the
+# other system libraries of the firmware.
+"$qt/bin/check-elf.sh" "$qt" "${libraries[@]}"
+
+symbols() { "$qt/bin/llvm-nm" -D "$@" | awk '{ print $NF }' | cut -d@ -f1 | sort -u; }
+# Weak symbols may be missing. Rust looks before it uses them.
+missing=$("$qt/bin/llvm-nm" -D --undefined-only "${libraries[@]}" |
+  awk '$1 == "U" { sub(/@.*/, "", $2); print $2 }' | sort -u |
+  comm -23 - <(grep -v '^#' kobo/firmware-symbols))
+[[ -z $missing ]] || fail "Not known to be in the firmware, see kobo/firmware-symbols:" $'\n'"$missing"
+
+[[ $(symbols --defined-only "${libraries[0]}") == \
+  $'qt_plugin_instance\nqt_plugin_query_metadata\ntreader_show_reader' ]] ||
+  fail "libtreader.so exports something else than plugin.map says"
+[[ $(symbols --defined-only "${libraries[1]}") == \
+  "$(grep -o 'treader_[a-z]*(' kobo/plugin/treader.h | tr -d '(' | sort -u)" ]] ||
+  fail "libtreader_engine.so does not export the functions of treader.h"
+
+# --- The package
+
+# First, because it can fail, and the new folder must then be empty.
+scripts/licenses "$build/LICENSES.txt"
+
+root=$build/root
+mkdir -p "$root/usr/local/Kobo/imageformats" "$root/usr/local/treader" \
+  "$root/mnt/onboard/.adds/treader"
+cp "${libraries[0]}" "$root/usr/local/Kobo/imageformats/"
+cp "${libraries[1]}" "$root/usr/local/treader/"
+echo "Delete this file to switch tReader off." >"$root/mnt/onboard/.adds/treader/enabled"
+chmod 755 "$root"/usr/local/{Kobo/imageformats/libtreader.so,treader/libtreader_engine.so}
+chmod 644 "$root/mnt/onboard/.adds/treader/enabled"
+# Only files and no folders, so that it changes no permissions on the device.
+tar --format ustar --no-mac-metadata --no-xattrs --uid 0 --gid 0 --uname root --gname root \
+  -czf "$out/KoboRoot.tgz" -C "$root" ./usr/local/Kobo/imageformats/libtreader.so \
+  ./usr/local/treader/libtreader_engine.so ./mnt/onboard/.adds/treader/enabled
+
+cp "$build/LICENSES.txt" "$out/"
+
+if ((${#features[@]})); then
+  cp kobo/package/README-panic.md "$out/README.md"
+  exit
+fi
+
+cp kobo/package/README.md kobo/package/measure.sh "$out/"
+mkdir -p "$out/check/.adds/treader/check" "$out/check/.adds/nm"
+cp "${libraries[@]}" kobo/package/check.sh "$out/check/.adds/treader/check/"
+cp kobo/package/nickelmenu "$out/check/.adds/nm/treader-check"
+
+scripts/broken-epub "$out/broken.epub"

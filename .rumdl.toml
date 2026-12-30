@@ -1,0 +1,11 @@
+[global]
+exclude = ["target"]
+
+# The README sets the width of its pictures.
+[MD033]
+allowed_elements = ["img"]
+
+# Table alignment is off by default.
+[MD060]
+enabled = true
+style = "aligned"

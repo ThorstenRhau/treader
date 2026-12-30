@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Runs every check: formatting, lints, tests, the licences of the crates and
+# Markdown.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+# Homebrew's own Rust comes first on PATH on the Mac, but has no ARM targets.
+if [[ $OSTYPE == darwin* ]]; then
+  PATH="$(brew --prefix rustup)/bin:$PATH"
+fi
+
+cargo fmt --check
+cargo clippy --all-targets --locked -- -D warnings
+# Some code exists only on the devices.
+cargo clippy --all-targets --locked --target armv7-unknown-linux-gnueabihf -- -D warnings
+cargo nextest run --locked
+# It fails if a crate has no licence that it knows.
+scripts/licenses /dev/null
+rumdl check .

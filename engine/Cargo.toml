@@ -1,0 +1,17 @@
+[package]
+name = "engine"
+version = "0.1.0"
+edition = "2024"
+license = "BSD-3-Clause"
+publish = false
+
+[dependencies]
+gif = { version = "0.14.2", default-features = false, features = ["std"] }
+harfrust = "0.16.2"
+hypher = "0.1.8"
+miniz_oxide = "0.9.1"
+png = "0.18.1"
+roxmltree = "0.21.3"
+simplecss = "0.2.2"
+skrifa = "0.50.0"
+zune-jpeg = { version = "0.5.19", default-features = false, features = ["std", "neon"] }

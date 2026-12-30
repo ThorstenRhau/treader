@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Builds the workspace for the Kobo Clara BW, the PocketBook Era Lite and the
+# PocketBook Q. The number after each target is the device's glibc version.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+PATH="$(brew --prefix rustup)/bin:$PATH"
+# The menu shows it.
+TREADER_VERSION=$(scripts/version)
+export TREADER_VERSION
+
+# A program holds the paths of its source files for the text of a panic. Those of
+# crates are under the home folder and so name the user of this computer.
+remap="--remap-path-prefix=$HOME=/home"
+
+RUSTFLAGS="-C target-cpu=cortex-a53 -C link-arg=-Wl,-T,$PWD/scripts/clara.ld $remap" \
+  cargo zigbuild --release --locked --target armv7-unknown-linux-gnueabihf.2.19
+RUSTFLAGS="-C target-cpu=cortex-a7 $remap" \
+  cargo zigbuild --release --locked --target arm-unknown-linux-gnueabi.2.41
+# The Q has the target of the Clara with other flags, so it has a target folder
+# of its own.
+RUSTFLAGS="-C target-cpu=cortex-a55 $remap" \
+  cargo zigbuild --release --locked --target armv7-unknown-linux-gnueabihf.2.41 \
+  --target-dir target/q

@@ -1,0 +1,3 @@
+[workspace]
+members = ["engine", "kobo", "pocketbook", "tools"]
+resolver = "3"

@@ -1,0 +1,692 @@
+diff --git i/pocketbook/src/bin/benchshow.rs w/pocketbook/src/bin/benchshow.rs
+new file mode 100644
+index 0000000..316d6c5
+--- /dev/null
++++ w/pocketbook/src/bin/benchshow.rs
+@@ -0,0 +1,313 @@
++//! Throwaway, for the benchmark run of 2026-12-30 on a PocketBook. Shows what
++//! the benchmark does, holds the device awake meanwhile, and shows the verdicts
++//! at the end:
++//!
++//! ```text
++//! benchshow <messages> <done>
++//! ```
++//!
++//! `<messages>` is the file that the benchmark's messages go to, of which the
++//! last line is shown. `<done>` is a file that appears when all is measured, with
++//! the text to show then. A tap at the top edge ends this program at any time,
++//! and any tap or key once the benchmark is done. The exit status is 3 if
++//! InkView does not load.
++
++use std::cell::{Cell, RefCell};
++use std::ffi::c_int;
++use std::fs::{self, File};
++use std::io::{Read, Seek, SeekFrom};
++use std::path::PathBuf;
++use std::process::ExitCode;
++use std::time::Duration;
++use std::{env, panic, process};
++
++use engine::draw::{GrayImage, Painter};
++use engine::layout::{Glyph, GlyphRun, PIXEL, Page, Unit};
++use engine::settings::Screen;
++use engine::text::{Face, Shaper, amaron};
++use pocketbook::inkview::{Canvas, InkView, event};
++
++const INTRODUCTION: &str = "\
++tReader benchmark
++
++It takes a while. The device locks itself after some minutes without a \
++touch, and the benchmark then stands still.
++
++So tap the middle of the screen every 5 minutes, or press a page button. \
++Leave the device alone otherwise, until the results appear here.
++
++A tap at the top edge ends it.";
++const TEXT_SIZE: Unit = 40;
++const RESULTS_SIZE: Unit = 25;
++/// How often to look for a new message. The benchmark waits 600 ms after each.
++const INTERVAL: Duration = Duration::from_millis(200);
++
++const FACE: Face = Face {
++    family: 0,
++    italic: false,
++    weight: 400,
++    optical_size: 0,
++    small_caps: false,
++};
++const MARGIN: Unit = 40 * PIXEL;
++
++struct State {
++    messages: PathBuf,
++    done: PathBuf,
++    /// The message on the screen.
++    shown: String,
++    is_done: bool,
++    /// The taps and keys that kept the device from locking, and whether the
++    /// screen shows their number.
++    taps: u32,
++    is_tap_shown: bool,
++    shaper: Shaper,
++    painter: Painter,
++}
++
++thread_local! {
++    static VIEW: Cell<Option<(InkView, Canvas)>> = const { Cell::new(None) };
++    static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
++}
++
++fn main() -> ExitCode {
++    let arguments: Vec<String> = env::args().skip(1).collect();
++    let [messages, done] = arguments.as_slice() else {
++        eprintln!("usage: benchshow <messages> <done>");
++        return ExitCode::from(2);
++    };
++    let view = match InkView::load() {
++        Ok(view) => view,
++        Err(why) => {
++            eprintln!("{why}");
++            return ExitCode::from(3);
++        }
++    };
++    let print = panic::take_hook();
++    panic::set_hook(Box::new(move |panic| {
++        print(panic);
++        // As the reader does: going on after a panic in InkView's loop does not
++        // work.
++        process::abort();
++    }));
++    view.open_screen();
++    let canvas = view.canvas().expect("no framebuffer");
++    eprintln!(
++        "canvas {} x {}, {} bits, {} bytes a row, {} dpi",
++        canvas.width,
++        canvas.height,
++        canvas.depth,
++        canvas.scanline,
++        view.dpi()
++    );
++    VIEW.set(Some((view, canvas)));
++    STATE.set(Some(State {
++        messages: messages.into(),
++        done: done.into(),
++        shown: String::new(),
++        is_done: false,
++        taps: 0,
++        is_tap_shown: true,
++        shaper: Shaper::new(vec![amaron()], "en"),
++        painter: Painter::default(),
++    }));
++    view.main_loop(handler);
++    // Reached only if InkView's loop returns.
++    ExitCode::SUCCESS
++}
++
++extern "C" fn handler(kind: c_int, _first: c_int, second: c_int) -> c_int {
++    let Some((view, canvas)) = VIEW.get() else {
++        return 0;
++    };
++    let is_done = STATE.with_borrow(|state| state.as_ref().is_some_and(|state| state.is_done));
++    match kind {
++        event::INIT => {
++            view.activate();
++            view.hold_awake();
++            show(view, canvas, true);
++            view.weak_timer(c"treader-bench", tick, INTERVAL);
++        }
++        event::SHOW | event::FOREGROUND => show(view, canvas, true),
++        // The y of a touch is the second number.
++        event::POINTERUP if is_done || second < canvas.height / 10 => view.close(),
++        event::KEYPRESS if is_done => view.close(),
++        // The touch itself has put off the lock. The next tick shows the count.
++        event::POINTERUP | event::KEYPRESS => STATE.with_borrow_mut(|state| {
++            if let Some(state) = state {
++                state.taps += 1;
++                state.is_tap_shown = false;
++            }
++        }),
++        event::USBSTORE_IN => view.close(),
++        _ => {}
++    }
++    0
++}
++
++extern "C" fn tick() {
++    let Some((view, canvas)) = VIEW.get() else {
++        return;
++    };
++    // Whether there is something new to show, and whether that is the end.
++    let (is_new, is_done) = STATE.with_borrow_mut(|state| {
++        let Some(state) = state else {
++            return (false, true);
++        };
++        if let Ok(text) = fs::read_to_string(&state.done) {
++            state.shown = text;
++            state.is_done = true;
++            return (true, true);
++        }
++        let last = last_line(&state.messages).unwrap_or_default();
++        let is_new = last != state.shown || !state.is_tap_shown;
++        state.shown = last;
++        state.is_tap_shown = true;
++        (is_new, false)
++    });
++    if is_new {
++        show(view, canvas, is_done);
++    }
++    if is_done {
++        view.allow_sleep();
++    } else {
++        // A timer runs once.
++        view.weak_timer(c"treader-bench", tick, INTERVAL);
++    }
++}
++
++/// The last line of the file that has something in it.
++fn last_line(path: &PathBuf) -> Option<String> {
++    let mut file = File::open(path).ok()?;
++    let length = file.metadata().ok()?.len();
++    file.seek(SeekFrom::Start(length.saturating_sub(1024))).ok()?;
++    let mut bytes = Vec::new();
++    file.read_to_end(&mut bytes).ok()?;
++    let text = String::from_utf8_lossy(&bytes);
++    let line = text.lines().rev().find(|line| !line.trim().is_empty())?;
++    Some(line.to_owned())
++}
++
++/// Draws the state on the screen, with a flash or without.
++fn show(view: InkView, canvas: Canvas, flash: bool) {
++    let image = STATE.with_borrow_mut(|state| {
++        let state = state.as_mut()?;
++        let (text, size) = text(state);
++        Some(page(
++            state,
++            &text,
++            size,
++            canvas.width as u16,
++            canvas.height as u16,
++        ))
++    });
++    let Some(image) = image else {
++        return;
++    };
++    canvas.draw(&image.pixels, image.width);
++    if flash {
++        view.full_update();
++    } else {
++        view.partial_update(&canvas);
++    }
++}
++
++/// Fills an image of the screen's size with text, and breaks the lines where
++/// they are too long. `size` is in pixels. From the benchmark's display for the
++/// Clara, which commit 60bead4 removed.
++fn page(state: &mut State, text: &str, size: Unit, width: u16, height: u16) -> GrayImage {
++    let right = width as Unit * PIXEL - MARGIN;
++    let shaper = &mut state.shaper;
++    let face = shaper.load(FACE);
++    let metrics = shaper.metrics(face);
++    // The first baseline is two sizes from the top.
++    let mut y = size * 2 * PIXEL;
++    let size = size * PIXEL;
++    let scale = |width: Unit| (width * size + metrics.units_per_em / 2) / metrics.units_per_em;
++    let mut glyphs = Vec::new();
++    for line in text.lines() {
++        let mut x = MARGIN;
++        for word in line.split(' ') {
++            let word = shaper.word(face, word);
++            let widths = word.glyphs.iter().map(|glyph| scale(glyph.advance.into()));
++            let width: Unit = widths.sum();
++            if x + width > right {
++                x = MARGIN;
++                y += size * 5 / 4;
++            }
++            for glyph in &word.glyphs {
++                glyphs.push(Glyph { id: glyph.id, x, y });
++                x += scale(glyph.advance.into());
++            }
++            x += scale(metrics.space);
++        }
++        y += size * 5 / 4;
++    }
++    let page = Page {
++        text: vec![GlyphRun {
++            face: shaper.face(face),
++            size,
++            glyphs,
++        }],
++        ..Page::default()
++    };
++    let mut image = GrayImage::new(Screen {
++        width,
++        height,
++        dpi: 300,
++    });
++    state
++        .painter
++        .draw(&page, 1, shaper, |_| None, &mut image);
++    image
++}
++
++/// The text on the screen, and its size.
++fn text(state: &State) -> (String, Unit) {
++    if state.is_done {
++        (format!("{}\n\nTap to end.", state.shown), RESULTS_SIZE)
++    } else {
++        let (taps, now) = (state.taps, &state.shown);
++        (
++            format!("{INTRODUCTION}\n\nTaps so far: {taps}\n\nNow: {now}"),
++            TEXT_SIZE,
++        )
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    /// Writes what the two screens show to PGM files, to look at.
++    #[test]
++    fn preview() {
++        let done = "tReader benchmark: all measurements are done.\n\n\
++            With the Clara's screen: 16 PASS, 0 MISS, 0 failed or not measured\n\
++            With this screen, 788 x 1576: 15 PASS, 1 MISS, 0 failed or not measured\n\
++            MISS New font size, long chapter: 151.20 ms, limit 150 (140.10 to 160.90, 20 runs)\n\n\
++            The results are in system/treader-bench.";
++        let now = "Opening 11 of 11, the slowest picture inside a book, a PNG: book-l, \
++            run 2 of 3 (about 3 min left)";
++        for (width, height) in [(1264, 1680), (788, 1576)] {
++            for (name, shown, is_done) in [("now", now, false), ("done", done, true)] {
++                let mut state = State {
++                    messages: PathBuf::new(),
++                    done: PathBuf::new(),
++                    shown: shown.into(),
++                    is_done,
++                    taps: 3,
++                    is_tap_shown: true,
++                    shaper: Shaper::new(vec![amaron()], "en"),
++                    painter: Painter::default(),
++                };
++                let (text, size) = text(&state);
++                let image = page(&mut state, &text, size, width, height);
++                let mut bytes = format!("P5 {width} {height} 255\n").into_bytes();
++                bytes.extend(&image.pixels);
++                let file = env::temp_dir().join(format!("benchshow-{width}-{name}.pgm"));
++                fs::write(file, bytes).unwrap();
++            }
++        }
++    }
++}
+diff --git i/tools/device/books.txt w/tools/device/books.txt
+new file mode 100644
+index 0000000..ca02c48
+--- /dev/null
++++ w/tools/device/books.txt
+@@ -0,0 +1,14 @@
++/mnt/ext1/system/treader-bench/books/book-a
++/mnt/ext1/system/treader-bench/books/book-b
++/mnt/ext1/system/treader-bench/books/book-c
++the slowest first page, a progressive JPEG: 0 0 /mnt/ext1/system/treader-bench/books/book-d
++a progressive JPEG cover: 0 0 /mnt/ext1/system/treader-bench/books/book-e
++a JPEG cover: 0 0 /mnt/ext1/system/treader-bench/books/book-f
++a JPEG cover: 0 0 /mnt/ext1/system/treader-bench/books/book-g
++a PNG cover: 0 0 /mnt/ext1/system/treader-bench/books/book-h
++the longest book: 0 0 /mnt/ext1/system/treader-bench/books/book-c
++the largest tables: 0 0 /mnt/ext1/system/treader-bench/books/book-i
++the longest file: 0 0 /mnt/ext1/system/treader-bench/books/book-j
++the most files: 0 0 /mnt/ext1/system/treader-bench/books/book-k
++an ordinary novel: 0 0 /mnt/ext1/system/treader-bench/books/book-a
++the slowest picture inside a book, a PNG: 3 0 /mnt/ext1/system/treader-bench/books/book-l
+diff --git i/tools/device/nickelmenu w/tools/device/nickelmenu
+index 9fa3ee0..445f564 100644
+--- i/tools/device/nickelmenu
++++ w/tools/device/nickelmenu
+@@ -1,2 +1 @@
+-menu_item :main :tReader benchmark :cmd_spawn  :quiet:/bin/sh /mnt/onboard/.adds/treader/start.sh
+-menu_item :main :tReader snapshot  :cmd_output :5000:/mnt/onboard/.adds/treader/snapshot /mnt/onboard/.adds/treader/snapshots.log
++menu_item :main :tReader benchmark :cmd_spawn  :quiet:/bin/sh /mnt/onboard/.adds/treader-bench/start.sh
+diff --git i/tools/device/pocketbook.sh w/tools/device/pocketbook.sh
+new file mode 100644
+index 0000000..dbaedb3
+--- /dev/null
++++ w/tools/device/pocketbook.sh
+@@ -0,0 +1,129 @@
++#!/bin/sh
++# Starts the tReader benchmark on a PocketBook. It is
++# applications/treader-bench.app on the reader. A throwaway for the run of
++# 2026-12-30.
++#
++# It measures twice, with the Clara's screen and with this device's own, and
++# then searches. It writes only into system/treader-bench and /tmp.
++root=${0%/applications/*}
++dir=$root/system/treader-bench
++work=/tmp/treader-bench
++messages=$work/messages
++finished=$work/done
++# This device's screen in pixels, upright.
++read -r width height <"$dir/screen"
++
++# Only one run at a time.
++if [ -f "$work/launcher" ] && kill -0 "$(cat "$work/launcher")" 2>/dev/null; then
++  exit
++fi
++rm -rf "$work"
++mkdir -p "$work"
++echo $$ >"$work/launcher"
++: >"$messages"
++
++stamp=$(date +%Y-%m-%d-%H%M%S)
++log=$dir/benchmark-$stamp.log
++same=$dir/results-$stamp-clara-screen.log
++own=$dir/results-$stamp-own-screen.log
++searches=$dir/results-$stamp-search.log
++
++# What the device is, and how it is now.
++facts() {
++  date
++  uname -s -r -v -m
++  echo "commit $(cat "$dir/commit")"
++  for file in /sys/class/power_supply/*/capacity /sys/class/power_supply/*/status \
++    /sys/devices/system/cpu/online /sys/devices/system/cpu/present \
++    /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor \
++    /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq \
++    /sys/devices/system/cpu/cpu0/cpufreq/scaling_min_freq \
++    /sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq \
++    /sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq \
++    /sys/devices/system/cpu/cpu0/cpufreq/scaling_available_frequencies; do
++    [ -r "$file" ] && echo "$file: $(cat "$file")"
++  done
++  grep -e MemTotal -e MemFree -e MemAvailable -e Cached -e SwapTotal -e SwapFree /proc/meminfo
++  grep -e '^processor' -e '^model name' -e '^Hardware' -e '^CPU part' -e '^Features' /proc/cpuinfo
++  echo
++}
++
++# Runs a program so that the launcher can end it.
++run() {
++  "$@" &
++  echo $! >"$work/child"
++  wait $!
++}
++
++search() {
++  echo "Search, $1, \"$3\""
++  printf '\n-- %s, the words "%s"\n' "$1" "$3" >>"$searches"
++  run "$dir/search" "$2" "$3" >>"$searches" 2>&1 || echo "FAILED search, $1" >>"$searches"
++}
++
++# Counts the verdicts of a results file.
++verdicts() {
++  echo "$1: $(grep -c '^PASS' "$2") PASS, $(grep -c '^MISS' "$2") MISS, $(grep -c -e '^FAILED' -e '^NOT ' "$2") failed or not measured"
++  grep -e '^MISS' -e '^FAILED' -e '^NOT ' "$2" | head -n 8
++}
++
++measure() {
++  facts >"$same" 2>&1
++  run "$dir/bench" "$dir/books.txt" "$dir/long-chapter" "$dir/fonts" "$same"
++  echo "ended with status $?, $(date)" >>"$same"
++
++  facts >"$own" 2>&1
++  export TREADER_WIDTH="$width" TREADER_HEIGHT="$height"
++  run "$dir/bench" "$dir/books.txt" "$dir/long-chapter" "$dir/fonts" "$own"
++  echo "ended with status $?, $(date)" >>"$own"
++
++  echo "== Search, 21 runs each" >"$searches"
++  short=$(sed -n 1p "$dir/books.txt")
++  long=$(sed -n 2p "$dir/books.txt")
++  busiest=$(sed -n 3p "$dir/books.txt")
++  for words in the qzxvk; do
++    search "long chapter" "$dir/long-chapter" "$words"
++    search "short book" "$short" "$words"
++    search "long book" "$long" "$words"
++    search "book with the most work" "$busiest" "$words"
++  done
++  echo "All measurements are done, $(date)." >>"$searches"
++  {
++    echo
++    grep -e MemAvailable -e MemFree /proc/meminfo
++    for file in /sys/class/power_supply/*/capacity \
++      /sys/devices/system/cpu/cpu0/cpufreq/stats/time_in_state; do
++      [ -r "$file" ] && echo "$file:" && cat "$file"
++    done
++  } >>"$searches" 2>&1
++  "$dir/snapshot" "$dir/snapshots.log" >/dev/null 2>&1
++
++  {
++    echo "tReader benchmark: all measurements are done."
++    echo
++    verdicts "With the Clara's screen" "$same"
++    verdicts "With this screen, $width x $height" "$own"
++    echo
++    echo "The results are in system/treader-bench."
++  } >"$finished.new" 2>&1
++  mv "$finished.new" "$finished"
++}
++
++echo "== benchmark, $(date)" >"$log"
++"$dir/snapshot" "$dir/snapshots.log" >/dev/null 2>&1
++measure >>"$messages" 2>>"$log" &
++job=$!
++
++# The display holds the device awake until the measurements are done. The
++# variable lets a newer glibc load InkView, as tReader's launcher does.
++GLIBC_TUNABLES=glibc.rtld.execstack=2 "$dir/benchshow" "$messages" "$finished" >>"$log" 2>&1
++echo "display: exit $?, $(date)" >>"$log"
++
++# If the display ended first, by a tap, USB or a failure, the measurements end
++# too.
++if [ ! -f "$finished" ]; then
++  kill "$job" "$(cat "$work/child" 2>/dev/null)" 2>/dev/null
++  echo "NOT COMPLETE: the display ended before the measurements, $(date)" >>"$log"
++fi
++sync
++rm -rf "$work"
+diff --git i/tools/device/start.sh w/tools/device/start.sh
+index f1d1da6..2503726 100644
+--- i/tools/device/start.sh
++++ w/tools/device/start.sh
+@@ -1,9 +1,10 @@
+ #!/bin/sh
+-# Starts the tReader benchmark on the Kobo from NickelMenu.
++# Starts the tReader benchmark on the Kobo from NickelMenu. A throwaway for the
++# run of 2026-12-30, made from tools/device/start.sh of commit 3ae0ceb.
+ #
+ # It writes only to this folder and to /tmp. The logs are named .log, because
+ # Nickel may take .txt files for books.
+-dir=/mnt/onboard/.adds/treader
++dir=/mnt/onboard/.adds/treader-bench
+ # The user's own fonts.
+ fonts=/mnt/onboard/fonts
+ lock=/tmp/treader.lock
+@@ -23,20 +24,64 @@ sleep 3
+ results=$dir/results-$(date +%Y-%m-%d-%H%M%S).log
+ {
+   date
+-  uname -srv
++  uname -srvm
+   echo "commit $(cat "$dir/commit")"
+   echo "battery $(cat /sys/class/power_supply/*/capacity) percent, $(cat /sys/class/power_supply/*/status)"
+   echo "governor $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor)"
++  echo "processors online $(cat /sys/devices/system/cpu/online), present $(cat /sys/devices/system/cpu/present)"
++  for name in scaling_cur_freq scaling_min_freq scaling_max_freq cpuinfo_max_freq scaling_available_frequencies; do
++    echo "$name $(cat /sys/devices/system/cpu/cpu0/cpufreq/$name)"
++  done
++  grep -e MemTotal -e MemFree -e MemAvailable -e SwapTotal -e SwapFree /proc/meminfo
++  grep -e '^model name' -e '^Hardware' -e '^CPU part' -e '^Features' /proc/cpuinfo
++  grep -e VmRSS -e VmHWM "/proc/$(pidof nickel | cut -d' ' -f1)/status" | sed 's/^/nickel /'
+   echo
+-} >"$results"
++} >"$results" 2>&1
++"$dir/snapshot" "$dir/snapshots.log" >/dev/null 2>&1
++
++# Searches a book and shows a new message each second meanwhile, which keeps
++# Nickel from its short sleep. Drawing the messages takes some of the time.
++search() {
++  printf '\n-- %s, the words "%s"\n' "$1" "$3" >>"$results"
++  "$dir/search" "$2" "$3" >>"$results" 2>&1 &
++  pid=$!
++  seconds=0
++  while kill -0 "$pid" 2>/dev/null; do
++    echo "Search, $1, \"$3\", $seconds s"
++    seconds=$((seconds + 1))
++    sleep 1
++  done
++  wait "$pid" || echo "FAILED search, $1" >>"$results"
++}
++
+ # The results show how the benchmark ended, also after a crash. prototype shows
+ # on the screen what bench does, which keeps Nickel from its short sleep. A tap
+ # at the top ends it, and bench ends at its next message.
+ {
+   "$dir/bench" "$dir/books" "$dir/long-chapter" "$fonts" "$results"
+-  case $? in
+-    0) echo "All measurements are done, $(date)." ;;
+-    *) echo "NOT COMPLETE: the benchmark ended with status $?" ;;
+-  esac >>"$results"
++  status=$?
++  if [ "$status" = 0 ]; then
++    printf '\n== Search, 21 runs each, while a message is drawn every second\n' >>"$results"
++    short=$(sed -n 1p "$dir/books")
++    long=$(sed -n 2p "$dir/books")
++    busiest=$(sed -n 3p "$dir/books")
++    for words in the qzxvk; do
++      search "long chapter" "$dir/long-chapter" "$words"
++      search "short book" "$short" "$words"
++      search "long book" "$long" "$words"
++      search "book with the most work" "$busiest" "$words"
++    done
++    echo "All measurements are done, $(date)." >>"$results"
++  else
++    echo "NOT COMPLETE: the benchmark ended with status $status" >>"$results"
++  fi
++  {
++    echo
++    echo "battery $(cat /sys/class/power_supply/*/capacity) percent, $(cat /sys/class/power_supply/*/status)"
++    grep -e MemAvailable /proc/meminfo
++    echo "time in state:"
++    cat /sys/devices/system/cpu/cpu0/cpufreq/stats/time_in_state
++  } >>"$results" 2>&1
++  "$dir/snapshot" "$dir/snapshots.log" >/dev/null 2>&1
+ } 2>>"$results" | "$dir/prototype" "$results"
+ echo "ended with status $?"
+diff --git i/tools/src/bin/bench/books.rs w/tools/src/bin/bench/books.rs
+index 364f024..e70b951 100644
+--- i/tools/src/bin/bench/books.rs
++++ w/tools/src/bin/bench/books.rs
+@@ -12,7 +12,6 @@ use engine::epub::Book;
+ use engine::index::Index;
+ use engine::layout::Layout;
+ use engine::reader::Place;
+-use engine::settings::Settings;
+ use engine::text::{Shaper, built_in};
+ use tools::report::Report;
+ use tools::stats::Results;
+@@ -140,7 +139,7 @@ pub fn open(path: &Path, item: &str, position: &str) -> Result<()> {
+     let book = Book::open(path)?;
+     let index = Index::new(&book);
+     let mut finder = Finder::new(&book);
+-    let settings = Settings::default();
++    let settings = crate::measures::device_settings();
+     // A reader has three page images from the start, and this draws into one.
+     // They count in the peak memory.
+     let mut images = black_box([(); 3].map(|()| GrayImage::new(settings.screen)));
+diff --git i/tools/src/bin/bench/measures.rs w/tools/src/bin/bench/measures.rs
+index ca69bab..6d7b031 100644
+--- i/tools/src/bin/bench/measures.rs
++++ w/tools/src/bin/bench/measures.rs
+@@ -86,8 +86,12 @@ impl Bench {
+     }
+ 
+     pub fn run(&mut self, books: &Path, chapter: &Path) -> Result<()> {
+-        let size = Settings::default().size;
+-        self.line(&format!("text size {size} px, font {BUILT_IN_FONT}"))?;
++        let settings = device_settings();
++        let (size, screen) = (settings.size, settings.screen);
++        self.line(&format!(
++            "text size {size} px, font {BUILT_IN_FONT}, screen {} x {}",
++            screen.width, screen.height
++        ))?;
+         self.message("reading the books")?;
+         let books = Books::read(books)?;
+         let (short, long) = (books.short.as_path(), books.long.as_path());
+@@ -102,7 +106,6 @@ impl Bench {
+         let name = "First page ready, long book";
+         self.first_page(name, None, long, long_middle, font, None)?;
+         self.next_page("Draw the next page", short, short_middle, font)?;
+-
+         // The first page of a book is usually its cover, a whole page of
+         // picture.
+         for (text, book) in [
+@@ -110,7 +113,7 @@ impl Bench {
+             ("Draw the first page, long book", long),
+         ] {
+             self.measure(&ms(text, None), RUNS, |_| {
+-                let mut reader = Reader::open(book, Place::default(), Settings::default())?;
++                let mut reader = Reader::open(book, Place::default(), device_settings())?;
+                 Ok(time(|| reader.draw()))
+             })?;
+         }
+@@ -246,7 +249,7 @@ impl Bench {
+         let name = format!("Background work, processor time, {text}");
+         let mut steps = Vec::new();
+         self.measure(&ms(&name, None), FEW_RUNS, |bench| {
+-            let mut reader = Reader::open(book, place, Settings::default())?;
++            let mut reader = Reader::open(book, place, device_settings())?;
+             reader.draw();
+             let start = clock::processor();
+             let mut is_done = false;
+@@ -331,7 +334,13 @@ impl Bench {
+                 times.push(time);
+             }
+             place.item += 1;
+-            reader.go_to(place)?;
++            // On a large screen the book ends before the pages are turned: go
++            // on at its start. Its first page is often the cover, which then
++            // is the slowest page.
++            if matches!(reader.go_to(place), Err(engine::Error::NoText)) {
++                place.item = 0;
++                reader.go_to(place)?;
++            }
+             reader.finish_layout();
+             times.push(time(|| reader.draw()));
+             slept += has_slept_since(asleep) as usize;
+@@ -563,7 +572,7 @@ pub fn first_page(
+ /// Runs in a new process. Reads like a user would, and prints the peak memory.
+ pub fn memory(book: &Path, item: &str, position: &str) -> Result<()> {
+     let mut place = parse_place(item, position)?;
+-    let settings = Settings::default();
++    let settings = device_settings();
+     let mut reader = Reader::open(book, place, settings)?;
+     reader.draw();
+     reader.prepare();
+@@ -588,7 +597,7 @@ pub fn memory(book: &Path, item: &str, position: &str) -> Result<()> {
+ /// the peak memory.
+ pub fn background_memory(book: &Path, item: &str, position: &str) -> Result<()> {
+     let place = parse_place(item, position)?;
+-    let mut reader = Reader::open(book, place, Settings::default())?;
++    let mut reader = Reader::open(book, place, device_settings())?;
+     reader.draw();
+     while reader.step() {}
+     print_peak_memory()
+@@ -609,11 +618,21 @@ fn start_again(command: &str, book: &Path, place: Place) -> io::Result<Command>
+     Ok(again)
+ }
+ 
++/// The default settings, which have the Clara's screen, or with the screen in
++/// `TREADER_WIDTH` and `TREADER_HEIGHT`, for another device's own screen.
++pub fn device_settings() -> Settings {
++    let mut settings = Settings::default();
++    let number = |name| env::var(name).ok()?.parse().ok();
++    settings.screen.width = number("TREADER_WIDTH").unwrap_or(settings.screen.width);
++    settings.screen.height = number("TREADER_HEIGHT").unwrap_or(settings.screen.height);
++    settings
++}
++
+ fn font(name: &str, fonts: &Path) -> Result<(Vec<Family>, Settings)> {
+     let (families, family) = with_family(name, fonts)?;
+     let settings = Settings {
+         family,
+-        ..Settings::default()
++        ..device_settings()
+     };
+     Ok((families, settings))
+ }

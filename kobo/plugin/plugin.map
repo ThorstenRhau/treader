@@ -1,0 +1,6 @@
+/* What Qt and NickelHook look up. Everything else stays private, because other
+   NickelHook plugins in Nickel use the same names. */
+{
+  global: qt_plugin_instance; qt_plugin_query_metadata; treader_show_reader;
+  local: *;
+};

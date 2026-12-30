@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Writes a book of our own that a device's library can list and tReader cannot
+# read, because its text has an open element, for the trials.
+#
+#   scripts/broken-epub <new file>
+set -euo pipefail
+
+[[ $# == 1 ]] || { echo "usage: $0 <new file>" >&2; exit 2; }
+out=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cd "$work"
+
+mkdir META-INF
+printf 'application/epub+zip' >mimetype
+cat >META-INF/container.xml <<'END'
+<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0">
+<rootfiles><rootfile full-path="book.opf" media-type="application/oebps-package+xml"/></rootfiles>
+</container>
+END
+cat >book.opf <<'END'
+<package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="id">
+<metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">treader-broken</dc:identifier>
+<dc:title>tReader broken book</dc:title><dc:creator>tReader</dc:creator><dc:language>en</dc:language></metadata>
+<manifest><item id="a" href="text.xhtml" media-type="application/xhtml+xml"/></manifest>
+<spine><itemref idref="a"/></spine></package>
+END
+cat >text.xhtml <<'END'
+<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Broken</title></head><body>
+<p>tReader cannot read this book, because this paragraph has no end.
+END
+zip -q -X "$out" mimetype META-INF/container.xml book.opf text.xhtml

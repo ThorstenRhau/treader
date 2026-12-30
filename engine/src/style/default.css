@@ -1,0 +1,55 @@
+/* The usual meaning of HTML elements. Sizes follow the HTML standard. */
+
+head, script, style, template, [hidden], rp { display: none }
+
+html, body, address, article, aside, blockquote, center, dd, details, dialog,
+dir, div, dl, dt, fieldset, figcaption, figure, footer, form, h1, h2, h3, h4,
+h5, h6, header, hgroup, hr, legend, main, menu, nav, ol, p, pre, search,
+section, summary, ul, table, caption, thead, tbody, tfoot, tr, td, th {
+  display: block
+}
+li { display: list-item }
+
+p, blockquote, figure, dl { margin-top: 1em; margin-bottom: 1em }
+pre { margin-top: 1em; margin-bottom: 1em; white-space: pre }
+ul, ol, menu, dir { margin-top: 1em; margin-bottom: 1em }
+ul, ol { padding-left: 40px }
+/* A margin here, not padding: old conversions indent with nested `dir`
+   elements and take their margins away again. */
+menu, dir { margin-left: 40px }
+li ul, li ol { margin-top: 0; margin-bottom: 0 }
+ul, menu, dir { list-style-type: disc }
+ol { list-style-type: decimal }
+ol[type="a"] { list-style-type: lower-alpha }
+ol[type="A"] { list-style-type: upper-alpha }
+ol[type="i"] { list-style-type: lower-roman }
+ol[type="I"] { list-style-type: upper-roman }
+blockquote, figure { margin-left: 40px; margin-right: 40px }
+dd { margin-left: 40px }
+hr { margin-top: 0.5em; margin-bottom: 0.5em }
+
+h1, h2, h3, h4, h5, h6 { font-weight: bold }
+h1 { font-size: 2em; margin-top: 0.67em; margin-bottom: 0.67em }
+h2 { font-size: 1.5em; margin-top: 0.83em; margin-bottom: 0.83em }
+h3 { font-size: 1.17em; margin-top: 1em; margin-bottom: 1em }
+h4 { margin-top: 1.33em; margin-bottom: 1.33em }
+h5 { font-size: 0.83em; margin-top: 1.67em; margin-bottom: 1.67em }
+h6 { font-size: 0.67em; margin-top: 2.33em; margin-bottom: 2.33em }
+
+b, strong, th { font-weight: bold }
+i, em, cite, var, dfn, address { font-style: italic }
+u, ins { text-decoration: underline }
+s, strike, del { text-decoration: line-through }
+big { font-size: larger }
+small, sub, sup { font-size: smaller }
+sub { vertical-align: sub }
+sup { vertical-align: super }
+
+center, caption, th { text-align: center }
+p[align="center"], div[align="center"], h1[align="center"], h2[align="center"],
+h3[align="center"], h4[align="center"] { text-align: center }
+p[align="right"], div[align="right"], h1[align="right"], h2[align="right"],
+h3[align="right"], h4[align="right"] { text-align: right }
+td[align="center"], tr[align="center"] { text-align: center }
+td[align="right"], th[align="right"], tr[align="right"] { text-align: right }
+td[align="left"], th[align="left"], tr[align="left"] { text-align: left }

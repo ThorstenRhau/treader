@@ -1,0 +1,240 @@
+#!/usr/bin/env python3
+"""Puts tReader into the rows for EPUB books of a PocketBook, and takes it out.
+
+Run it on a computer with the reader's drive mounted. It changes only the list
+of programs in the `epub` and `epub3` rows of the drive's
+system/config/extensions.cfg, whose first program is the default reader.
+"""
+
+import os
+import sys
+from pathlib import Path
+
+USAGE = """\
+treader-setup <drive> open-with    tReader appears under "Open with"; the default reader stays as it is
+treader-setup <drive> default      tReader opens EPUB books; the reader that did so before is remembered
+treader-setup <drive> restore      the remembered reader opens EPUB books again; tReader stays under "Open with"
+treader-setup <drive> remove       tReader is taken out of both rows; the remembered reader is the default again
+treader-setup <drive> show         prints the two rows and what tReader's state is; changes nothing
+"""
+
+TREADER = b"treader.app"
+EXTENSIONS = (b"epub", b"epub3")
+
+
+class Stop(Exception):
+    """A reason to change nothing."""
+
+
+def text(data):
+    return data.decode(errors="replace")
+
+
+def listed(programs):
+    return ", ".join([f"{text(programs[0])} (default)"] + [text(p) for p in programs[1:]])
+
+
+def put(path, data):
+    """Writes a file whole under another name, and then gives it its own."""
+    new = path.with_name("extensions.cfg.new-treader")
+    with open(new, "wb") as file:
+        file.write(data)
+        file.flush()
+        os.fsync(file.fileno())
+    os.replace(new, path)
+
+
+def find_rows(lines):
+    """For each EPUB extension: the number of its line and its five fields."""
+    rows = {}
+    for number, line in enumerate(lines):
+        fields = line.split(b":", 4)
+        # The reader takes the first row of an extension, in any case of letters.
+        extension = fields[0].lower()
+        if extension not in EXTENSIONS:
+            continue
+        name = text(extension)
+        if extension in rows:
+            raise Stop(f"extensions.cfg has two {name} rows. Keep the first and run this again.")
+        if len(fields) != 5:
+            raise Stop(f"the {name} row does not have five fields: {text(line)}. Correct it.")
+        if any(not p or p != p.strip() for p in fields[3].split(b",")):
+            raise Stop(
+                f"the {name} row has an empty program name or spaces around one: "
+                f"{text(line)}. Correct it and run this again."
+            )
+        rows[extension] = (number, fields)
+    if b"epub" not in rows:
+        raise Stop(
+            "extensions.cfg has no epub row. The right row is in the reader's own file, "
+            "which is not on the drive, so none is made up here. tReader cannot be set up "
+            "on this drive until the row is there."
+        )
+    return rows
+
+
+def change(command, extension, programs, memory):
+    """The programs of a row after a command. It may note the default in memory."""
+    if command == "open-with":
+        return programs if TREADER in programs else programs + [TREADER]
+    others = [p for p in programs if p != TREADER]
+    if command == "default":
+        if programs[0] == TREADER:
+            return programs
+        memory[extension] = programs[0]
+        return [TREADER] + others
+    if programs[0] != TREADER:
+        # `restore` and `remove` leave another default than tReader alone.
+        return programs if command == "restore" else others
+    before = memory.get(extension)
+    if not before or not others:
+        if before:
+            reason = f"the remembered reader, {text(before)}, is not another reader in the row."
+        else:
+            reason = "which reader came before tReader is not remembered."
+        raise Stop(
+            f"{reason} In the {text(extension)} row of system/config/extensions.cfg, which "
+            f"lists {text(b','.join(programs))}, put the name of the reader you want before "
+            f"treader.app, with a comma, and run this again. "
+            f"extensions.cfg.before-treader beside it, if there is one, has the rows from "
+            f"before this script's first change."
+        )
+    # A remembered reader that the row no longer lists may be gone from the
+    # device, and a default that is not there could leave books without a reader.
+    if before in others:
+        others = [before] + [p for p in others if p != before]
+    return others + [TREADER] if command == "restore" else others
+
+
+def setup(drive, command):
+    folder = drive / "system/config"
+    if not folder.is_dir():
+        raise Stop(f"{drive} has no folder system/config. Give the folder where the drive is.")
+    if command in ("open-with", "default"):
+        # A row that names a missing program could leave EPUB books without a reader.
+        for program in ("applications/treader.app", "system/bin/treader.app"):
+            if not (drive / program).is_file():
+                raise Stop(f"{program} is not on the drive. Copy tReader there first.")
+
+    config = folder / "extensions.cfg"
+    if not config.is_file():
+        raise Stop(
+            "the drive has no system/config/extensions.cfg, so there is no row to change. "
+            "tReader cannot be set up on this drive until the file is there with an epub row."
+        )
+    old = config.read_bytes()
+    if b"\r" in old:
+        raise Stop(
+            "extensions.cfg has CR or CRLF line ends, and the reader wants LF. "
+            "Save it with LF line ends and run this again."
+        )
+    lines = old.split(b"\n")
+    rows = find_rows(lines)
+
+    memory_file = folder / "extensions.cfg.treader"
+    memory = {}
+    if memory_file.is_file():
+        memory = dict(l.split(b":", 1) for l in memory_file.read_bytes().splitlines() if b":" in l)
+    remembered = dict(memory)
+
+    report = []
+    for extension in EXTENSIONS:
+        name = text(extension)
+        if extension not in rows:
+            # The system's file may have one, which then still decides.
+            report.append(
+                f"There is no {name} row on the drive, so this script changes only the epub "
+                f"row. Books named .{name} may keep their reader."
+            )
+            continue
+        number, fields = rows[extension]
+        programs = fields[3].split(b",")
+        if command == "show":
+            if programs[0] == TREADER:
+                state = "tReader is the default."
+            else:
+                where = 'under "Open with"' if TREADER in programs else "not listed"
+                state = f"{text(programs[0])} is the default. tReader is {where}."
+            if extension in memory:
+                state += f" Remembered from before: {text(memory[extension])}."
+            report += [text(lines[number]), f"{name}: {state}"]
+            continue
+        new = change(command, extension, programs, memory)
+        if new == programs:
+            report.append(f"{name}: unchanged, {listed(programs)}.")
+            continue
+        fields[3] = b",".join(new)
+        # InkView reads a row in pieces of 127 bytes. One firmware, seen once,
+        # fell back to its default reader for a row whose fourth colon was past
+        # byte 127. What happens to a longer row whose colon is early is not
+        # known, so no changed row may need a second read.
+        lines[number] = b":".join(fields)
+        length = len(lines[number] + b"\n")
+        if length > 127:
+            raise Stop(
+                f"the {name} row would be {length} bytes with its line end, and the reader "
+                f"reads 127 at a time. Take a program out of that row in "
+                f"system/config/extensions.cfg and run this again."
+            )
+        line = f"{name}: was {listed(programs)}; now {listed(new)}."
+        # Only `restore` and `remove` change a row in which tReader is first.
+        if programs[0] == TREADER and new[0] != memory[extension]:
+            line += (
+                f" The remembered {text(memory[extension])} is not another reader in the "
+                f"row, so {text(new[0])} is the default."
+            )
+        report.append(line)
+
+    if command == "show":
+        return report
+
+    written = []
+    # The memory first: without it the way back is lost.
+    if memory != remembered:
+        put(memory_file, b"".join(e + b":" + memory[e] + b"\n" for e in EXTENSIONS if e in memory))
+        written.append(memory_file)
+    new = b"\n".join(lines)
+    if new != old:
+        before = folder / "extensions.cfg.before-treader"
+        # Never a second time, so that it holds the rows from before the first change.
+        if not before.exists():
+            put(before, old)
+            written.append(before)
+        put(config, new)
+        written.append(config)
+    # After `remove` no row holds tReader, so there is nothing left to remember.
+    if command == "remove" and memory_file.exists():
+        memory_file.unlink()
+        written.append(memory_file)
+    # macOS may keep a `._` file beside what it writes, which the reader can
+    # take for a program.
+    for path in written:
+        path.with_name("._" + path.name).unlink(missing_ok=True)
+
+    if written:
+        report.append("Eject the drive, then restart the reader, which may remember the old rows.")
+    else:
+        report.append("Nothing was written.")
+    return report
+
+
+def main(arguments):
+    commands = ("open-with", "default", "restore", "remove", "show")
+    if len(arguments) != 2 or arguments[1] not in commands:
+        sys.stderr.write(USAGE)
+        return 2
+    try:
+        print("\n".join(setup(Path(arguments[0]), arguments[1])))
+    except Stop as reason:
+        print(f"treader-setup: {reason}", file=sys.stderr)
+        return 1
+    except OSError as error:
+        # It may have come after a change.
+        print(f"treader-setup: {error}", file=sys.stderr)
+        print("Run show to see how the rows are now, before you eject.", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

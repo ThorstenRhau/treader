@@ -1,0 +1,5 @@
+/* The functions of treader.h. */
+{
+  global: treader_*;
+  local: *;
+};

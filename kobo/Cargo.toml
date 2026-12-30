@@ -1,0 +1,19 @@
+[package]
+name = "kobo"
+version = "0.1.0"
+edition = "2024"
+license = "BSD-3-Clause"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+
+[features]
+# Only for a test on the device: every book panics while it opens.
+panic = []
+
+[dependencies]
+engine = { path = "../engine" }
+
+[dev-dependencies]
+miniz_oxide = "0.9.1"

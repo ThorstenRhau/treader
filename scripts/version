@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Prints the version of this checkout, which a build for a device shows in the
+# Layout tab of its settings: the newest annotated tag `vMAJOR.MINOR.PATCH` before it, then the
+# number of commits since that tag and the commit, and `-dirty` with changes
+# that are not committed. So `v0.1.0` is the tagged commit itself, and
+# `v0.1.0-3-g1a2b3c4-dirty` is not. Without such a tag it is only the commit.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+git describe --match 'v[0-9]*' --always --dirty

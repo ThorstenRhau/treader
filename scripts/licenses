@@ -1,0 +1,248 @@
+#!/usr/bin/env python3
+"""Writes the licences of all that the programs for the devices contain, for the
+packages of scripts/build-plugin and scripts/build-pocketbook.
+
+  scripts/licenses <output file>
+
+Most texts come from the sources of the crates and from the Rust toolchain. Those
+that neither of them has are in licenses/. It fails if a crate has no licence
+that it knows, or if licenses/hypher-patterns.txt is for another version."""
+
+import html
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+PACKAGES = ["kobo", "pocketbook"]
+TARGETS = ["arm-unknown-linux-gnueabi", "armv7-unknown-linux-gnueabihf"]
+# The licences that a crate may be used under, the first choice first, and
+# words of each text by which it is found.
+KNOWN = {
+    "MIT": "Permission is hereby granted, free of charge",
+    "Zlib": "This software is provided 'as-is', without any express or implied",
+    "Unicode-3.0": "UNICODE LICENSE V3",
+}
+LICENCE_FILE = re.compile(r"licen[cs]e|copying|copyright|notice|authors", re.IGNORECASE)
+# Files with such names are for another choice, unless they hold a chosen text.
+OTHER_CHOICE = re.compile(r"apache|0bsd|zlib|unlicense|boost|gpl", re.IGNORECASE)
+# What the library folder of the toolchain has from Rust itself.
+RUSTS_OWN = re.compile(
+    r"(alloc|compiler_builtins|core|panic_\w+|proc_macro|profiler_builtins"
+    r"|rustc_std_workspace_\w+|std|std_detect|sysroot|test|unwind)$"
+)
+
+
+def fail(why):
+    sys.exit(f"scripts/licenses: {why}")
+
+
+def run(*command):
+    return subprocess.run(command, check=True, stdout=subprocess.PIPE, encoding="utf-8").stdout
+
+
+def read(path):
+    return Path(path).read_text(encoding="utf-8").replace("\r\n", "\n").strip("\n")
+
+
+def heading(title):
+    line = "=" * 79
+    return f"{line}\n{title}\n{line}"
+
+
+def chosen(name, expression, files):
+    """The licences that a crate is used under, and their texts. `files` has the
+    text of each of its files about licences."""
+    licences = []
+    # Such as "(MIT OR Apache-2.0) AND Unicode-3.0", or "MIT/Apache-2.0" of old.
+    for part in (expression or "").split(" AND "):
+        choices = re.split(r" OR |/", part.strip("() "))
+        known = [licence for licence in KNOWN if licence in choices]
+        if not known:
+            fail(f"{name} has the licence {expression!r}, which this script does not know")
+        licences.append(known[0])
+    texts = [
+        text
+        for file, text in sorted(files.items())
+        if not OTHER_CHOICE.search(file) or any(KNOWN[licence] in text for licence in licences)
+    ]
+    for licence in licences:
+        if not any(KNOWN[licence] in text for text in texts):
+            fail(f"{name} has no file with the text of its licence {licence}")
+    return " AND ".join(licences), texts
+
+
+def listed(crates):
+    """The crates with their licences, then each text once with the crates that
+    it is for. `crates` has a name, an expression and files for each."""
+    lines, texts = [], {}
+    for name, expression, files in crates:
+        licence, own = chosen(name, expression, files)
+        lines.append(f"{name}: {expression}, used under {licence}")
+        for text in own:
+            names = texts.setdefault(text, [])
+            if name not in names:
+                names.append(name)
+    parts = ["\n".join(lines)]
+    parts += [f"--- {', '.join(names)}\n\n{text}" for text, names in texts.items()]
+    return "\n\n".join(parts)
+
+
+def linked_crates():
+    """The packages that the programs need, also those that only run while they
+    are built, such as macros. Those for tests are left out."""
+    filters = [word for target in TARGETS for word in ("--filter-platform", target)]
+    metadata = json.loads(run("cargo", "metadata", "--format-version=1", "--locked", *filters))
+    packages = {package["id"]: package for package in metadata["packages"]}
+    nodes = {node["id"]: node for node in metadata["resolve"]["nodes"]}
+    todo = [id for id, package in packages.items() if package["name"] in PACKAGES]
+    found = set()
+    while todo:
+        id = todo.pop()
+        if id in found:
+            continue
+        found.add(id)
+        for dependency in nodes[id]["deps"]:
+            if any(kind["kind"] is None for kind in dependency["dep_kinds"]):
+                todo.append(dependency["pkg"])
+    return sorted((packages[id] for id in found), key=lambda p: (p["name"], p["version"]))
+
+
+def licence_files(package):
+    folder = Path(package["manifest_path"]).parent
+    files = [file for file in folder.iterdir() if LICENCE_FILE.search(file.name) and file.is_file()]
+    return {file.name: read(file) for file in files}
+
+
+def without_tags(page):
+    lines = [line.strip() for line in html.unescape(re.sub(r"<[^>]*>", "", page)).splitlines()]
+    return "\n".join(line for line in lines if line)
+
+
+def rust_library():
+    """What the toolchain says about Rust's own files in its standard library, and
+    about the crates in it."""
+    sysroot = Path(run("rustc", "--print", "sysroot").strip())
+    documents = sysroot / "share/doc/rust"
+    crates = {}
+    # Some crates of the library are only in the list of the compiler.
+    for page in ["COPYRIGHT.html", "COPYRIGHT-library.html"]:
+        text = read(documents / page)
+        before, *entries = text.split("<h3>")
+        page_crates = {}
+        for entry in entries:
+            title = html.unescape(entry.split("</h3>")[0]).split()[-1]
+            crate, version = re.fullmatch(r"(.+?)-(\d+\..*)", title).groups()
+            licence = html.unescape(re.search(r"<b>License:</b> (.*?)</p>", entry)[1])
+            notices = re.findall(
+                r"<summary><code>(.*?)</code></summary>\s*<pre>(.*?)</pre>", entry, re.DOTALL
+            )
+            files = {file: html.unescape(notice).strip("\n ") for file, notice in notices}
+            page_crates.setdefault(crate.replace("-", "_"), []).append(
+                (f"{crate} {version}", licence, files)
+            )
+        crates.update(page_crates)
+    in_tree = before.split('<h2 id="in-tree-files">')[1].split("<h2")[0]
+    licences = set(re.findall(r"[\w.-]+", " ".join(re.findall(r"License:</b> (.*?)</p>", in_tree))))
+    texts = [
+        f"--- {file.stem}\n\n{read(file)}"
+        for file in sorted((documents / "licenses").iterdir())
+        if file.stem in licences
+    ]
+    names = set()
+    for target in TARGETS:
+        for file in (sysroot / "lib/rustlib" / target / "lib").glob("lib*.rlib"):
+            names.add(file.stem[3:].rsplit("-", 1)[0])
+    if "std" not in names:
+        fail(f"the toolchain has no library for {' or '.join(TARGETS)}")
+    names = sorted(name for name in names if not RUSTS_OWN.match(name))
+    for name in names:
+        if name not in crates:
+            fail(f"the toolchain does not say the licence of {name}, which its library holds")
+    return without_tags(in_tree), texts, [crate for name in names for crate in crates[name]]
+
+
+def check_complete(text):
+    """`cargo tree` is a second witness for the list of the crates."""
+    packages = [word for package in PACKAGES for word in ("-p", package)]
+    for target in TARGETS:
+        tree = ["cargo", "tree", "--locked", "-e", "normal", "--prefix", "none"]
+        for line in run(*tree, *packages, "--target", target).splitlines():
+            if not line:
+                continue
+            name, version = line.split()[:2]
+            if f"\n{name} {version[1:]}: " not in text:
+                fail(f"{name} {version} is not in the list")
+    if os.path.expanduser("~") in text:
+        fail("the texts hold a path of this computer")
+
+
+def main():
+    if len(sys.argv) != 2:
+        print(f"usage: {sys.argv[0]} <output file>", file=sys.stderr)
+        sys.exit(2)
+    output = Path(sys.argv[1]).resolve()
+    os.chdir(Path(__file__).resolve().parent.parent)
+    # Homebrew's own Rust comes first on PATH on the Mac, but has no ARM targets.
+    if sys.platform == "darwin":
+        rustup = run("brew", "--prefix", "rustup").strip()
+        os.environ["PATH"] = f"{rustup}/bin:{os.environ['PATH']}"
+
+    packages = linked_crates()
+    own = [package for package in packages if package["source"] is None]
+    crates = [package for package in packages if package["source"]]
+    [hypher] = [package["version"] for package in crates if package["name"] == "hypher"]
+    patterns = read("licenses/hypher-patterns.txt")
+    if patterns.splitlines()[0] != f"hypher {hypher}":
+        fail(f"licenses/hypher-patterns.txt is not for hypher {hypher}, which Cargo.lock has")
+    rust, rust_texts, rust_crates = rust_library()
+
+    parts = [
+        "The licences of tReader and of all that its programs contain. The same file is in\n"
+        "the packages for the Kobo and for the PocketBooks.",
+        heading("tReader"),
+        "\n".join(f"{package['name']} {package['version']}: tReader's own" for package in own),
+        read("LICENSE"),
+        heading("NickelHook, in the plugin for the Kobo"),
+        read("kobo/nickelhook/LICENSE"),
+        heading("Kobalt, of which the plugin for the Kobo has one class, adapted"),
+        read("licenses/kobalt.txt"),
+    ]
+    for font, folder in [
+        ("Amaron", "amaron"),
+        ("Literata", "literata"),
+        ("Source Serif 4", "source-serif-4"),
+    ]:
+        parts += [heading(f"The font {font}"), read(f"fonts/{folder}/OFL.txt")]
+    parts += [
+        heading("The crates, which are libraries in Rust"),
+        listed(
+            (f"{package['name']} {package['version']}", package["license"], licence_files(package))
+            for package in crates
+        ),
+        heading("The hyphenation patterns in the crate hypher"),
+        patterns,
+    ]
+    for title, file in [
+        ("LaTeX Project Public License 1.3c", "LPPL-1.3c.txt"),
+        ("LaTeX Project Public License 1.3", "LPPL-1.3.txt"),
+        ("Mozilla Public License 1.1", "MPL-1.1.txt"),
+        ("The Unlicense", "Unlicense.txt"),
+    ]:
+        parts += [f"--- {title}", read(f"licenses/{file}")]
+    parts += [
+        heading("The standard library of Rust"),
+        "Rust's own files, as its toolchain lists them:",
+        rust,
+        *rust_texts,
+        "The crates in it, in every version that the toolchain lists:",
+        listed(rust_crates),
+    ]
+    text = "\n\n".join(parts) + "\n"
+    check_complete(text)
+    output.write_text(text, encoding="utf-8")
+
+
+main()

@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# Builds the reader for both PocketBooks and puts what goes on each into new
+# folders, `era-lite-reader` and `q-reader`, each with a README and the licences.
+#
+#   scripts/build-pocketbook <new folder>
+#
+# With kobuild's build kit, it also checks the programs.
+set -euo pipefail
+export LC_ALL=C
+
+[[ $# == 1 ]] || { echo "usage: $0 <new folder>" >&2; exit 2; }
+mkdir "$1"
+out=$(cd "$1" && pwd)
+cd "$(dirname "$0")/.."
+
+fail() {
+  echo "$*" >&2
+  exit 1
+}
+
+PATH="$(brew --prefix rustup)/bin:$PATH"
+# The menu shows it.
+TREADER_VERSION=$(scripts/version)
+export TREADER_VERSION
+# The Q has the target of the Clara with other flags, so it has a target folder
+# of its own.
+# A panic is written into the log with the file it is from, which for a crate
+# is under the home folder and so names the user of this computer.
+remap="--remap-path-prefix=$HOME=/home"
+RUSTFLAGS="-C target-cpu=cortex-a7 $remap" \
+  cargo zigbuild --release --locked -p pocketbook --target arm-unknown-linux-gnueabi.2.41
+RUSTFLAGS="-C target-cpu=cortex-a55 $remap" \
+  cargo zigbuild --release --locked -p pocketbook --target armv7-unknown-linux-gnueabihf.2.41 \
+  --target-dir target/q
+
+readelf=${KOBUILD_HOME:-$HOME/.local/share/kobuild/sdk}/current/qt5/bin/llvm-readelf
+
+# Whether a program has the float ABI and the loader of its device, and needs
+# no more of the system than every firmware since 6.10 has.
+check() {
+  local program=$1 abi=$2 loader=$3 needed newest
+  [[ $("$readelf" -h "$program") == *"Flags:"*"$abi"* ]] || fail "$program: not $abi"
+  [[ $("$readelf" -l "$program") == *"interpreter: /lib/$loader]"* ]] ||
+    fail "$program: its loader is not $loader"
+  needed=$("$readelf" -d "$program" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p' |
+    grep -v -x -e 'libc\.so\.6' -e 'libm\.so\.6' -e "${loader//./\\.}" -e 'libgcc_s\.so\.1' || true)
+  [[ -z $needed ]] || fail "$program also needs: $needed"
+  newest=$("$readelf" -V "$program" | grep -o 'GLIBC_[0-9.]*' | sort -u -V | tail -1)
+  [[ $(printf '%s\nGLIBC_2.39\n' "$newest" | sort -V | tail -1) == GLIBC_2.39 ]] ||
+    fail "$program needs $newest"
+}
+
+# Copies a program for a device, which must not name the user of this computer.
+copy() {
+  ! grep -q -F "$HOME" "$1" || fail "$1 holds paths under $HOME"
+  cp -X "$1" "$2"
+}
+
+# The README of a package, with the names of its device and the major version
+# of the firmware that its program is for.
+readme() {
+  local template=$1 folder=$2 device=$3 volume=$4 firmware=$5
+  sed -e "s/@DEVICE@/$device/g" -e "s/@VOLUME@/$volume/g" -e "s/@FOLDER@/$folder/g" \
+    -e "s/@FIRMWARE@/$firmware/g" "$template" >"$out/$folder/README.md"
+}
+
+reader_package() {
+  local folder=$1-reader built=$2 device=$3 volume=$4 firmware=$5
+  local drive=$out/$folder/drive
+  local ours=$drive/system/treader
+  mkdir -p "$drive/applications" "$drive/system/bin" "$ours" "$drive/Books"
+  # The tile, and what "Open with" names.
+  cp -X pocketbook/package/treader.sh "$drive/applications/treader.app"
+  cp -X pocketbook/package/treader.sh "$drive/system/bin/treader.app"
+  copy "$built/treader" "$ours/treader"
+  chmod 755 "$drive/applications/treader.app" "$drive/system/bin/treader.app" "$ours/treader"
+  scripts/broken-epub "$drive/Books/broken.epub"
+  # Run on the computer, with the drive connected.
+  cp -X pocketbook/package/treader-setup "$out/$folder/"
+  readme pocketbook/package/README-treader.md "$folder" "$device" "$volume" "$firmware"
+  scripts/licenses "$out/$folder/LICENSES.txt"
+}
+
+era_lite=target/arm-unknown-linux-gnueabi/release
+q=target/q/armv7-unknown-linux-gnueabihf/release
+if [[ -x $readelf ]]; then
+  check "$era_lite/treader" 0x5000200 ld-linux.so.3
+  check "$q/treader" 0x5000400 ld-linux-armhf.so.3
+else
+  echo "No build kit at $readelf: the programs were not checked." >&2
+fi
+# The last number is `BUILT_FOR` of pocketbook/src/firmware.rs for that build.
+reader_package era-lite "$era_lite" "PocketBook Era Lite" PB710 6
+reader_package q "$q" "PocketBook Q" PB5084 7
