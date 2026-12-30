@@ -289,6 +289,13 @@ my spare time. I do not take requests for other readers or other firmware.
 
 For a security problem, see [SECURITY.md](SECURITY.md).
 
+## About the history
+
+I developed tReader in a private repository and published it with one fresh
+commit on 2026-12-30. The earlier commits held notes about my own books and
+readers that I wanted to keep private. The documents still name some of those
+commits, and the tags `v0.1.0` and `v0.2.0`.
+
 ## Thanks
 
 Thank you to the people behind [KOReader](https://github.com/koreader/koreader)
