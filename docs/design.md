@@ -1646,8 +1646,8 @@ only **[S]**, so JPEG decoding will be slower here.
   line: 0.2.2 cannot read a name with a letter from U+00A0 to U+00ED, such as å,
   ä or é. The user asked for this fix. No book of the library
   [has such a name](library.md#defects). The copy goes when a release has the
-  change, which nobody had reported to simplecss on that day as far as a search
-  showed.
+  change. A search on that day found no report of the fault to simplecss, and
+  the user decided not to make one, so the copy may stay for good.
 - simplecss reads 98.5% of the selectors in 4,354 style sheets **[T]**. It
   skips `@font-face`, which we read ourselves for the
   [fonts of a book](#the-fonts-of-a-book). Two known
