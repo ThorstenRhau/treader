@@ -145,15 +145,19 @@ showed. If the Clara crashes at a step, stop there.
 
 ### A lost flash, to try
 
-A second touch right after one that asks for a flash may
-[take the flash back](integration.md#waveforms).
+Until 2026-12-31 a second touch right after one that asks for a flash could
+[take the flash back](integration.md#waveforms). Since then a flash stays due
+until it is painted. Nobody has seen either on the Clara.
 
 1. Set the refresh to every 20th page, open the menu, and close it with a tap on
    the page. The page must come with a flash.
 2. Open the menu again, and tap the page with two fingers that you lift at the
-   same time. The menu may close and open again. Do this ten times, and note how
-   often no flash came.
+   same time. The menu may close and open again. Do this ten times. A flash must
+   come each time, with the page or with the menu that opens again. Note how
+   often none came.
 3. Do the same with two quick taps of one finger.
+4. Turn five pages. None may flash. Slide along an edge for the light: its value
+   must come and go without a flash.
 
 ### Not tried on the Clara yet
 

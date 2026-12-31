@@ -195,13 +195,16 @@ public:
             timer.start(prepareDelay, this);
     }
 
-    // Kobo's Qt passes these attributes to the panel with each update.
+    // Kobo's Qt passes these attributes to the panel with each update. A flash
+    // stays due until the paint, so that a second update before the paint does
+    // not take it back.
     void flash(bool on)
     {
-        setAttribute(Qt::WA_KoboEpdWfModeGC16, on);
-        setAttribute(Qt::WA_KoboEpdUpdateModeFull, on);
-        setAttribute(Qt::WA_KoboEpdWfModeGLR32, !on); // GLR16 on this panel.
-        setAttribute(Qt::WA_KoboEpdUpdateModePartial, !on);
+        isFlashDue = isFlashDue || on;
+        setAttribute(Qt::WA_KoboEpdWfModeGC16, isFlashDue);
+        setAttribute(Qt::WA_KoboEpdUpdateModeFull, isFlashDue);
+        setAttribute(Qt::WA_KoboEpdWfModeGLR32, !isFlashDue); // GLR16 on this panel.
+        setAttribute(Qt::WA_KoboEpdUpdateModePartial, !isFlashDue);
     }
 
     // No work until the page appears again, because Nickel may now end.
@@ -240,6 +243,7 @@ protected:
     {
         QPainter painter(this);
         painter.drawImage(0, 0, image);
+        isFlashDue = false; // The attributes stay for the update of this paint.
     }
 
     void timerEvent(QTimerEvent *event) override
@@ -313,6 +317,7 @@ private:
     bool isNew = true;
     QImage image;
     bool isNoticed = false; // Whether the image has the notice of a light.
+    bool isFlashDue = false; // Whether a flash was asked for and not painted.
     QBasicTimer timer;
     QBasicTimer noticeTimer; // Its own, as the other one restarts for the work.
     // The finger that changes a light: where its slide and the light began, what

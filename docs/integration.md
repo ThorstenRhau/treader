@@ -462,9 +462,14 @@ header has another version of that function than the firmware, so do not call it
 directly **[S]**.
 
 Whether Qt reads the attributes at `update()` or only at the paint is not known
-**[U]**. If only at the paint, a second update before it takes back a flash that
-the engine has already counted. A [trial](trials.md#a-lost-flash-to-try) comes
-before any change to `plugin.cpp`.
+**[U]**. If only at the paint, a second update before it took back a flash that
+the engine had already counted, as two fingers that leave the screen in one
+touch event can cause. Since 2026-12-31 the page notes that a flash is due,
+`flash(false)` leaves it alone, and the paint clears the note. This was read in
+the code and never seen on the Clara, and the user chose the change without
+the [trial](trials.md#a-lost-flash-to-try), which now shows whether it holds
+**[U]**. If Qt reads the attributes at `update()`, the second update asks for
+the flash too, which shows only if the panel then refreshes twice.
 
 Page turns are partial on purpose, although others pair GLR16 with a full
 update. A comment in the header of the drawing tool [FBInk][fbink-mtk] says that
