@@ -197,6 +197,15 @@ fn read_png(bytes: &[u8], size: (usize, usize), row: &mut impl FnMut(&[u8])) -> 
     let mut reader = decoder.read_info().ok()?;
     let (width, height, interlaced) = {
         let info = reader.info();
+        // The crate, png 0.18.1, panics at a palette that ends within a color.
+        if info.color_type == png::ColorType::Indexed
+            && info
+                .palette
+                .as_ref()
+                .is_some_and(|palette| palette.len() % 3 != 0)
+        {
+            return None;
+        }
         (info.width as usize, info.height as usize, info.interlaced)
     };
     if (width, height) != size || (interlaced && width * height > MOST_PIXELS_KEPT_WHOLE) {
@@ -506,6 +515,28 @@ mod tests {
                 (crc >> 1) ^ (0xedb8_8320 & 0u32.wrapping_sub(crc & 1))
             })
         })
+    }
+
+    /// A PNG of 2 x 1 pixels whose palette lacks its last byte.
+    fn png_with_a_short_palette(color: png::ColorType, data: &[u8]) -> Vec<u8> {
+        let mut bytes = png_with(2, 1, color, png::BitDepth::Eight, data, |encoder| {
+            encoder.set_palette(&[0, 0, 0, 170, 170, 170][..]);
+        });
+        let name = bytes.windows(4).position(|w| w == b"PLTE").unwrap();
+        bytes[name - 4..name].copy_from_slice(&5u32.to_be_bytes());
+        bytes.remove(name + 9);
+        let sum = crc(&bytes[name..name + 9]);
+        bytes[name + 9..name + 13].copy_from_slice(&sum.to_be_bytes());
+        bytes
+    }
+
+    #[test]
+    fn a_png_with_a_part_of_a_color_in_its_palette_is_not_drawn() {
+        let bytes = png_with_a_short_palette(png::ColorType::Indexed, &[0, 1]);
+        assert!(drawn(&bytes, 2, 1).is_none());
+        // Without indices the palette is only a hint, and does not matter.
+        let bytes = png_with_a_short_palette(png::ColorType::Rgb, &[0, 0, 0, 255, 255, 255]);
+        assert!(drawn(&bytes, 2, 1).is_some());
     }
 
     fn png_claiming(width: u32, height: u32) -> Vec<u8> {
