@@ -868,6 +868,7 @@ impl Text {
     /// Removes a character of one byte.
     fn remove(&mut self, at: usize) {
         self.text.remove(at);
+        self.cap -= usize::from(self.cap > at);
         let runs = self.runs.iter_mut().map(|run| &mut run.range);
         let links = self.links.iter_mut().map(|link| &mut link.range);
         let decorated = self.decorated.iter_mut().map(|(range, _)| range);
@@ -1760,6 +1761,20 @@ mod tests {
                 let section = parse(&css, &format!("<p class='{class}'>a</p>"));
                 assert_eq!(section.blocks[0].align, Align::Center, "{class}");
             }
+        }
+    }
+
+    #[test]
+    fn a_drop_cap_keeps_its_letters_when_lines_are_joined() {
+        let css = ".cap { float: left; font-size: 3em }";
+        // One of the two spaces in the cap goes with the line breaks.
+        for next in ["h", "\u{e9}"] {
+            let body = format!(
+                "<pre><b class='cap'>\"  T</b>{next}ere was a man in the village who had seen \
+                 all of it before now\nand nobody believed him when he said it. He went on\n\
+                 home.</pre>"
+            );
+            assert_eq!(cap(css, &body).as_deref(), Some("\" T"), "{next}");
         }
     }
 
