@@ -28,19 +28,6 @@ fn parse_busy_time(stat: &str) -> Option<Duration> {
     Some(Duration::from_secs_f64(busy / TICKS_PER_SECOND))
 }
 
-/// The most memory that this process has used so far, in MiB.
-pub fn peak_memory() -> Option<f64> {
-    parse_peak_memory(&fs::read_to_string("/proc/self/status").ok()?)
-}
-
-fn parse_peak_memory(status: &str) -> Option<f64> {
-    let line = status
-        .lines()
-        .find_map(|line| line.strip_prefix("VmHWM:"))?;
-    let kib: f64 = line.trim().strip_suffix(" kB")?.parse().ok()?;
-    Some(kib / 1024.0)
-}
-
 /// What the battery's folder under `/sys/class/power_supply` tells. Kernels
 /// differ in which files they have.
 #[derive(Debug, PartialEq, Eq)]
@@ -82,13 +69,6 @@ mod tests {
         let stat = "cpu  100 20 30 90000 5000 7 3 0 0 0\ncpu0 100 20 30\nintr 5\n";
         assert_eq!(parse_busy_time(stat), Some(Duration::from_millis(1600)));
         assert_eq!(parse_busy_time("intr 5"), None);
-    }
-
-    #[test]
-    fn finds_the_peak_memory() {
-        let status = "VmPeak:\t   20480 kB\nVmHWM:\t   15872 kB\nVmRSS:\t 1024 kB\n";
-        assert_eq!(parse_peak_memory(status), Some(15.5));
-        assert_eq!(parse_peak_memory("Name:\tbench\n"), None);
     }
 
     #[test]

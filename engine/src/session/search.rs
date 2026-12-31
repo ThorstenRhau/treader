@@ -2,7 +2,7 @@
 //! and from there to each match on its page, with a bar for the next one.
 
 use super::panels::Panel;
-use super::{Answer, Session};
+use super::{Answer, Gesture, Session};
 use crate::reader::Reader;
 use crate::search::Found;
 use crate::ui::found::{self, Bar, Choice};
@@ -69,8 +69,8 @@ impl Session {
         self.show(Panel::Matches(list))
     }
 
-    pub(super) fn tap_matches(&mut self, list: List, at: (i32, i32)) -> Answer {
-        match list::hit(&list, &self.reader.settings(), at) {
+    pub(super) fn touch_matches(&mut self, list: List, gesture: Gesture) -> Answer {
+        match self.choice(&list, gesture) {
             Some(list::Choice::Row(number)) => {
                 self.go_to_match(number);
                 // The list covered the page, so the screen is cleaned, as when

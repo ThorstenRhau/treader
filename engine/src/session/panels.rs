@@ -90,37 +90,13 @@ impl Session {
                     false => Answer::Page,
                 }
             }
-            (Panel::Contents(list), Gesture::Tap(at)) => self.tap_contents(list, at),
-            (Panel::Contents(list), Gesture::Swipe(turn) | Gesture::Upright(turn)) => {
-                match list.beside(turn) {
-                    Some(screen) => self.show_contents(screen),
-                    None => self.keep(Panel::Contents(list)),
-                }
-            }
-            (Panel::Bookmarks(list), Gesture::Tap(at)) => self.tap_bookmarks(list, at),
-            (Panel::Bookmarks(list), Gesture::Swipe(turn) | Gesture::Upright(turn)) => {
-                match list.beside(turn) {
-                    Some(screen) => self.show_bookmarks(screen),
-                    None => self.keep(Panel::Bookmarks(list)),
-                }
-            }
+            (Panel::Contents(list), gesture) => self.touch_contents(list, gesture),
+            (Panel::Bookmarks(list), gesture) => self.touch_bookmarks(list, gesture),
             (Panel::Keyboard(keyboard), Gesture::Tap(at)) => self.tap_keyboard(keyboard, at),
-            (Panel::Matches(list), Gesture::Tap(at)) => self.tap_matches(list, at),
-            (Panel::Matches(list), Gesture::Swipe(turn) | Gesture::Upright(turn)) => {
-                match list.beside(turn) {
-                    Some(screen) => self.show_matches(screen),
-                    None => self.keep(Panel::Matches(list)),
-                }
-            }
+            (Panel::Matches(list), gesture) => self.touch_matches(list, gesture),
             (Panel::Match(bar), Gesture::Tap(at)) => self.tap_bar(bar, at),
             (Panel::Look(info), Gesture::Tap(at)) => self.tap_look(info, at),
-            (Panel::Fonts(list, names), Gesture::Tap(at)) => self.tap_fonts(list, names, at),
-            (Panel::Fonts(list, names), Gesture::Swipe(turn) | Gesture::Upright(turn)) => {
-                match list.beside(turn) {
-                    Some(screen) => self.show_fonts(names, screen),
-                    None => self.keep(Panel::Fonts(list, names)),
-                }
-            }
+            (Panel::Fonts(list, names), gesture) => self.touch_fonts(list, names, gesture),
             // Only a tap on the page above it closes it.
             (Panel::Definition(definition), Gesture::Tap(at)) => {
                 match definition::hit(&definition, &self.reader.settings(), at) {
@@ -188,8 +164,19 @@ impl Session {
         }
     }
 
-    fn tap_contents(&mut self, list: List, at: (i32, i32)) -> Answer {
-        match list::hit(&list, &self.reader.settings(), at) {
+    /// What a touch chooses in a list: a tap what it hits, and a swipe the
+    /// screen beside the shown one, if there is one.
+    pub(super) fn choice(&self, list: &List, gesture: Gesture) -> Option<list::Choice> {
+        match gesture {
+            Gesture::Tap(at) => list::hit(list, &self.reader.settings(), at),
+            Gesture::Swipe(turn) | Gesture::Upright(turn) => {
+                list.beside(turn).map(list::Choice::Screen)
+            }
+        }
+    }
+
+    fn touch_contents(&mut self, list: List, gesture: Gesture) -> Answer {
+        match self.choice(&list, gesture) {
             Some(list::Choice::Row(number)) => {
                 let place = self.chapters()[number].place;
                 let answer = self.go_to(place);
@@ -205,8 +192,8 @@ impl Session {
         }
     }
 
-    fn tap_bookmarks(&mut self, list: List, at: (i32, i32)) -> Answer {
-        match list::hit(&list, &self.reader.settings(), at) {
+    fn touch_bookmarks(&mut self, list: List, gesture: Gesture) -> Answer {
+        match self.choice(&list, gesture) {
             Some(list::Choice::Row(number)) => self.go_to(self.listed_bookmarks()[number].place),
             Some(list::Choice::Screen(screen)) => self.show_bookmarks(screen),
             Some(list::Choice::Other) => {
@@ -250,8 +237,8 @@ impl Session {
         }
     }
 
-    fn tap_fonts(&mut self, list: List, names: Vec<String>, at: (i32, i32)) -> Answer {
-        let unreadable = match list::hit(&list, &self.reader.settings(), at) {
+    fn touch_fonts(&mut self, list: List, names: Vec<String>, gesture: Gesture) -> Answer {
+        let unreadable = match self.choice(&list, gesture) {
             Some(list::Choice::Row(number)) => {
                 let name = &names[number];
                 (!self.choose_font(name)).then(|| name.clone())

@@ -10,4 +10,7 @@ engine = { path = "../engine" }
 libc = "0.2.192"
 
 [dev-dependencies]
+# For `test_epub.rs` and `test_stardict.rs` of the engine, which the tests in
+# `src/lib.rs` and `src/bin/treader/main.rs` include by path. No file in this
+# folder names the crate.
 miniz_oxide = "0.9.1"

@@ -47,11 +47,11 @@ pub enum Event {
     Notice,
     /// The timer of [`Action::StartHold`] fired.
     Hold,
-    /// The program left the screen.
-    Hidden { is_locked: bool },
+    /// The program left the screen because the device is locked.
+    Lock,
     /// The device asks to save.
     Save,
-    /// The program has to end, as at USB.
+    /// The program has to end, as at USB or when Home hides it.
     Leave,
 }
 
@@ -242,9 +242,7 @@ impl Host {
             Event::Prepare => self.prepare(&mut actions),
             Event::Notice => self.change_notice(&mut actions),
             Event::Hold => self.look_up(&mut actions),
-            // Going Home ends the program, and a lock does not.
-            Event::Hidden { is_locked: false } => self.close(&mut actions),
-            Event::Hidden { is_locked: true } => self.rest(&mut actions),
+            Event::Lock => self.rest(&mut actions),
             Event::Save => self.save(&mut actions),
             Event::Leave => self.close(&mut actions),
         }
@@ -796,7 +794,7 @@ mod tests {
         assert_eq!(turns(&mut host), expected);
         // The count starts again after a lock, which ends with a flash.
         swipe(&mut host, NEXT);
-        host.handle(Event::Hidden { is_locked: true });
+        host.handle(Event::Lock);
         assert_eq!(host.handle(Event::Show)[0], flash);
         assert_eq!(turns(&mut host), expected);
     }
@@ -924,8 +922,7 @@ mod tests {
         let rested = [tell, Action::LetSleep, Action::StopTimer];
         let closed = [rested[0], rested[1], rested[2], Action::Close];
         for (event, expected) in [
-            (Event::Hidden { is_locked: true }, &rested[..]),
-            (Event::Hidden { is_locked: false }, &closed),
+            (Event::Lock, &rested[..]),
             (Event::Save, &[tell, Action::StartTimer(FIRST_PAUSE)]),
             (Event::Leave, &closed),
         ] {
@@ -948,7 +945,7 @@ mod tests {
     fn only_a_new_draw_makes_a_new_report() {
         let test = Test::new();
         let mut host = test.host();
-        let lock = Event::Hidden { is_locked: true };
+        let lock = Event::Lock;
         host.handle(lock);
         assert!(test.reported.borrow().is_empty(), "nothing was drawn");
         host.handle(Event::Show);
@@ -1007,7 +1004,7 @@ mod tests {
         let mut host = test.rested();
         swipe(&mut host, TEXT);
         let menu = host.page().to_vec();
-        host.handle(Event::Hidden { is_locked: true });
+        host.handle(Event::Lock);
         // A timer that was already on its way.
         assert_eq!(host.handle(Event::Prepare), []);
         assert_eq!(host.handle(Event::Show)[0], Action::Draw(Refresh::Flash));
@@ -1020,7 +1017,7 @@ mod tests {
         let mut host = test.host();
         host.handle(Event::Show);
         until_let_go(&mut host);
-        host.handle(Event::Hidden { is_locked: true });
+        host.handle(Event::Lock);
         assert_eq!(host.handle(Event::Prepare), []);
         assert!(!host.session.is_counted());
     }
@@ -1030,7 +1027,7 @@ mod tests {
         let test = Test::new();
         let mut host = test.rested();
         host.handle(Event::Down(NEXT.0));
-        host.handle(Event::Hidden { is_locked: true });
+        host.handle(Event::Lock);
         assert_eq!(host.handle(Event::Up(NEXT.1)), []);
     }
 
@@ -1041,7 +1038,6 @@ mod tests {
         host.handle(Event::Leave);
         // Closing sends a hide and an exit, and more may be on their way.
         for event in [
-            Event::Hidden { is_locked: false },
             Event::Leave,
             Event::Save,
             Event::Show,
@@ -1347,11 +1343,7 @@ mod tests {
 
     #[test]
     fn leaving_the_screen_during_a_slide_keeps_the_light_and_forgets_the_slide() {
-        for (event, is_end) in [
-            (Event::Hidden { is_locked: true }, false),
-            (Event::Hidden { is_locked: false }, true),
-            (Event::Leave, true),
-        ] {
+        for (event, is_end) in [(Event::Lock, false), (Event::Leave, true)] {
             for light in [Some(52), None] {
                 let test = Test::new();
                 let mut host = test.rested();
@@ -1386,7 +1378,7 @@ mod tests {
         slide_up(&mut host, LEFT);
         host.handle(Event::Up((50, 800 - TEN)));
         assert_eq!(
-            host.handle(Event::Hidden { is_locked: true }),
+            host.handle(Event::Lock),
             [
                 Action::StopNotice,
                 Action::TellLibrary,
@@ -1452,7 +1444,7 @@ mod tests {
         assert_eq!(host.handle(Event::Hold), []);
         assert_eq!(test.asked.borrow().len(), 1);
         // A lock keeps the panel.
-        host.handle(Event::Hidden { is_locked: true });
+        host.handle(Event::Lock);
         host.handle(Event::Show);
         assert!(host.page() == panel);
     }
@@ -1585,8 +1577,7 @@ mod tests {
         ];
         for (event, expected) in [
             (Event::Cancel, &RELEASED[..]),
-            (Event::Hidden { is_locked: true }, &rested),
-            (Event::Hidden { is_locked: false }, &closed),
+            (Event::Lock, &rested),
             (Event::Leave, &closed),
         ] {
             let test = Test::new();

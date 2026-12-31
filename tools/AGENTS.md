@@ -10,8 +10,10 @@ relative to `tools/`, all others to the repository root.
   the first opening of chosen books, the user's font and the background work.
   It runs on the Mac only. It takes a file that names the user's books, so keep
   that file out of the repository, like the results. `src/bin/bench/books.rs`
-  describes it. `scripts/long-chapter` writes the book with one long chapter
-  for the benchmark.
+  describes it. It does not measure the peak memory itself:
+  `/usr/bin/time -l bench memory <book> <spine item> <position>` does.
+  `scripts/long-chapter` writes the book with one long chapter for the
+  benchmark.
 - `src/bin/snapshot.rs`: notes battery and processor use in a file.
 
 ## Measuring on the devices

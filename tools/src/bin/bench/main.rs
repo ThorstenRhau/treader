@@ -11,9 +11,12 @@
 //! while. Each line on standard output says what runs now. If nobody reads
 //! them any more, it ends.
 //!
-//! It starts itself again as `bench first-page`, `bench memory`,
-//! `bench background-memory` and `bench open`, because these need a fresh
-//! process.
+//! It starts itself again as `bench first-page` and `bench open`, because these
+//! need a fresh process.
+//!
+//! `bench memory <book> <spine item> <position>` only reads like a user would,
+//! so that a program around it, such as `/usr/bin/time -l`, can measure the
+//! peak memory.
 
 mod books;
 mod measures;
@@ -51,9 +54,6 @@ fn run(arguments: &[&str], start: Instant) -> Result<(), Box<dyn Error>> {
             measures::first_page(Path::new(book), item, position, font, cache, start)
         }
         ["memory", book, item, position] => measures::memory(Path::new(book), item, position),
-        ["background-memory", book, item, position] => {
-            measures::background_memory(Path::new(book), item, position)
-        }
         ["open", book, item, position] => books::open(Path::new(book), item, position),
         [books, chapter, fonts, results] => {
             let [books, chapter, fonts, results] = [books, chapter, fonts, results].map(Path::new);

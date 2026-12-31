@@ -13,9 +13,9 @@ use engine::layout::{Layout, MainStyle};
 use engine::reader::{Place, Reader, Turn};
 use engine::settings::Settings;
 use engine::text::{Family, Shaper, built_in, families, with_family};
+use tools::clock;
 use tools::report::Report;
 use tools::stats::Results;
-use tools::{clock, system};
 
 use crate::books::Books;
 
@@ -24,7 +24,7 @@ pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const RUNS: usize = 20;
 /// For results without a limit.
 pub const FEW_RUNS: usize = 3;
-/// Page turns for the time to draw the next page, and for the memory.
+/// Page turns for the time to draw the next page, and of `bench memory`.
 const PAGES: usize = 200;
 const MEMORY_PAGES: usize = 50;
 
@@ -41,17 +41,15 @@ pub struct Bench {
     cache: PathBuf,
 }
 
-/// What to call a result, and its limit.
+/// What to call a result in ms, and its limit.
 struct Name<'a> {
     text: &'a str,
-    unit: &'static str,
     limit: Option<f64>,
 }
 
 fn ms<'a>(text: &'a str, limit: impl Into<Option<f64>>) -> Name<'a> {
     Name {
         text,
-        unit: "ms",
         limit: limit.into(),
     }
 }
@@ -112,14 +110,6 @@ impl Bench {
                 lay_out(book, font)?;
                 Ok(milliseconds(clock::processor() - start))
             })?;
-        }
-
-        for (text, limit, book, place, runs) in [
-            ("short book", Some(25.0), short, short_middle, RUNS),
-            ("long chapter", None, chapter, Place::default(), FEW_RUNS),
-        ] {
-            let name = format!("Peak memory, {text}");
-            self.peak_memory(&name, limit, "memory", book, place, runs)?;
         }
 
         self.heading("Opening books for the first time, without a cache")?;
@@ -200,15 +190,13 @@ impl Bench {
         }
         self.write(Report {
             name: "  the same with starting the process".into(),
-            unit: "ms",
             limit: None,
             results: Results::new(with_start),
-            slept: 0,
         })
     }
 
-    /// Everything that is done once after opening a book, its memory, and how
-    /// fast the book then opens with its cache at the places in `reopen`.
+    /// Everything that is done once after opening a book, and how fast the book
+    /// then opens with its cache at the places in `reopen`.
     fn background(
         &mut self,
         text: &str,
@@ -240,8 +228,6 @@ impl Bench {
                 steps.largest()
             ))?;
         }
-        let name = format!("Peak memory with the background work, {text}");
-        self.peak_memory(&name, None, "background-memory", book, place, FEW_RUNS)?;
         let cache = self.cache.clone();
         for &(text, place) in reopen {
             let name = format!("First page ready with a cache, {text}");
@@ -249,27 +235,6 @@ impl Bench {
         }
         // There is none if the background work failed.
         let _ = fs::remove_file(cache);
-        Ok(())
-    }
-
-    fn peak_memory(
-        &mut self,
-        text: &str,
-        limit: Option<f64>,
-        command: &str,
-        book: &Path,
-        place: Place,
-        runs: usize,
-    ) -> Result<()> {
-        let name = Name {
-            text,
-            unit: "MiB",
-            limit,
-        };
-        self.measure(&name, runs, |bench| {
-            let (output, _) = bench.child(command, book, place)?;
-            Ok(output.trim().parse()?)
-        })?;
         Ok(())
     }
 
@@ -292,9 +257,7 @@ impl Bench {
         reader.finish_layout();
         reader.draw();
         let mut times = Vec::new();
-        let mut slept = 0;
         while times.len() < PAGES {
-            let asleep = clock::asleep();
             loop {
                 let time = time(|| reader.prepare());
                 if !reader.turn(Turn::Next) {
@@ -306,16 +269,13 @@ impl Bench {
             reader.go_to(place)?;
             reader.finish_layout();
             times.push(time(|| reader.draw()));
-            slept += has_slept_since(asleep) as usize;
         }
         let results = Results::new(times);
         let (most, slowest) = (results.percentile_95(), results.largest());
         self.write(Report {
             name: text.into(),
-            unit: "ms",
             limit: Some(15.0),
             results,
-            slept,
         })?;
         self.line(&format!(
             "       95 percent took up to {most:.1} ms, the slowest {slowest:.1} ms"
@@ -381,10 +341,8 @@ impl Bench {
         }
         self.write(Report {
             name: "Delete a guard file".into(),
-            unit: "ms",
             limit: None,
             results: Results::new(deletions),
-            slept: 0,
         })
     }
 
@@ -412,19 +370,14 @@ impl Bench {
         mut run: impl FnMut(&mut Self) -> Result<f64>,
     ) -> Result<()> {
         let mut results = Vec::new();
-        let mut slept = 0;
         self.show(name.text)?;
         for _ in 0..runs {
-            let asleep = clock::asleep();
             results.push(run(self)?);
-            slept += has_slept_since(asleep) as usize;
         }
         self.write(Report {
             name: name.text.into(),
-            unit: name.unit,
             limit: name.limit,
             results: Results::new(results),
-            slept,
         })
     }
 
@@ -461,10 +414,8 @@ impl Bench {
         writeln!(io::stdout(), "{text}")
     }
 
-    /// Runs this program again for a place in a book. Returns what it printed,
-    /// and whether the device slept meanwhile.
-    pub fn child(&mut self, command: &str, book: &Path, place: Place) -> Result<(String, bool)> {
-        let asleep = clock::asleep();
+    /// Runs this program again for a place in a book. Returns what it printed.
+    pub fn child(&mut self, command: &str, book: &Path, place: Place) -> Result<String> {
         let output = start_again(command, book, place)?.output()?;
         if !output.status.success() {
             // One line, also for a panic.
@@ -475,8 +426,7 @@ impl Bench {
                 .collect();
             return Err(format!("{} ({})", why.join(" "), output.status).into());
         }
-        let output = String::from_utf8(output.stdout)?;
-        Ok((output, has_slept_since(asleep)))
+        Ok(String::from_utf8(output.stdout)?)
     }
 }
 
@@ -498,7 +448,8 @@ pub fn first_page(
     Ok(())
 }
 
-/// Runs in a new process. Reads like a user would, and prints the peak memory.
+/// Reads like a user would: turns pages and changes the font size. A program
+/// around it measures the peak memory.
 pub fn memory(book: &Path, item: &str, position: &str) -> Result<()> {
     let mut place = parse_place(item, position)?;
     let settings = Settings::default();
@@ -519,21 +470,6 @@ pub fn memory(book: &Path, item: &str, position: &str) -> Result<()> {
     });
     reader.draw();
     reader.prepare();
-    print_peak_memory()
-}
-
-/// Runs in a new process. Does all the work after opening a book, and prints
-/// the peak memory.
-pub fn background_memory(book: &Path, item: &str, position: &str) -> Result<()> {
-    let place = parse_place(item, position)?;
-    let mut reader = Reader::open(book, place, Settings::default())?;
-    reader.draw();
-    while reader.step() {}
-    print_peak_memory()
-}
-
-fn print_peak_memory() -> Result<()> {
-    println!("{}", system::peak_memory().ok_or("not on this system")?);
     Ok(())
 }
 
@@ -614,11 +550,6 @@ fn time(work: impl FnOnce()) -> f64 {
 
 pub fn milliseconds(time: Duration) -> f64 {
     time.as_secs_f64() * 1e3
-}
-
-/// Reading the two clocks one after the other gives a tiny difference.
-fn has_slept_since(asleep: Duration) -> bool {
-    clock::asleep().saturating_sub(asleep) > Duration::from_millis(1)
 }
 
 #[cfg(test)]

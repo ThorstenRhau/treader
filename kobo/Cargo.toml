@@ -16,4 +16,6 @@ panic = []
 engine = { path = "../engine" }
 
 [dev-dependencies]
+# For `test_epub.rs` and `test_stardict.rs` of the engine, which the tests in
+# `src/lib.rs` include by path. No file in this folder names the crate.
 miniz_oxide = "0.9.1"

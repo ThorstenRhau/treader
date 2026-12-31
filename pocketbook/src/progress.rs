@@ -65,7 +65,7 @@ fn pages(status: &Status) -> (usize, usize) {
 /// The only id that a query gives. `what` it is of is for the error.
 fn id(database: &Database, sql: &str, values: &[&str], what: &str) -> Result<String, String> {
     let rows = database.query(sql, values)?;
-    let mut ids = rows.into_iter().flatten().filter_map(|(_, id)| id);
+    let mut ids = rows.into_iter().flatten().flatten();
     match (ids.next(), ids.next()) {
         (Some(id), None) => Ok(id),
         (None, _) => Err(format!("the library does not list the {what}")),
@@ -156,16 +156,13 @@ mod tests {
                 columns.join(" || ' ' || ")
             );
             let rows = self.shelf.query(&sql, &[]).unwrap();
-            rows.into_iter()
-                .flatten()
-                .filter_map(|(_, row)| row)
-                .collect()
+            rows.into_iter().flatten().flatten().collect()
         }
 
         fn completed_ts(&self) -> u64 {
             let sql = "SELECT completed_ts FROM books_settings";
             let rows = self.shelf.query(sql, &[]).unwrap();
-            rows[0][0].1.as_ref().unwrap().parse().unwrap()
+            rows[0][0].as_ref().unwrap().parse().unwrap()
         }
     }
 

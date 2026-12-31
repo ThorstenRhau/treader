@@ -239,8 +239,11 @@ mod tests {
         /// The profile, the page and whether the book is finished, of each row.
         fn progress(&self) -> Vec<String> {
             let sql = "SELECT profileid || ' ' || cpage || ' ' || completed FROM books_settings";
-            let rows = self.query(sql, &[]).into_iter().flatten();
-            rows.filter_map(|(_, row)| row).collect()
+            self.query(sql, &[])
+                .into_iter()
+                .flatten()
+                .flatten()
+                .collect()
         }
     }
 

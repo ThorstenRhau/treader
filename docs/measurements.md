@@ -1761,8 +1761,9 @@ stat -f "%z %N" \
 scripts/build-plugin plugin
 ```
 
-On the Mac, `bench` reports that it cannot read its peak memory. `bench memory`
-ends with that message after its work, and `/usr/bin/time` gives the numbers.
+On the Mac, `bench` reported that it could not read its peak memory, until its
+rows for it were removed on 2026-12-31. `bench memory` ended with that message
+after its work, and `/usr/bin/time` gave the numbers. It now ends without one.
 
 ## The memory for pictures, 2026-12-28
 
@@ -2223,8 +2224,8 @@ way.
 Counts in a write-protected copy of the library, and times on the
 Mac. Both were made for a [decision](design.md#decisions).
 
-**Style sheets,** counted with the `library` example, which adds up the style
-sheets of each book:
+**Style sheets,** counted with the `library` example, which added up the style
+sheets of each book until 2026-12-31:
 
 - 112 books have over 20,000 bytes of CSS, and 5 have over 90,000. The most in
   one book is about 390,000 bytes.

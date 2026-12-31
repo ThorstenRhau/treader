@@ -42,9 +42,7 @@ impl Shown {
         }
         match event {
             Event::Show => vec![Action::Draw(Refresh::Flash)],
-            Event::Up(_) | Event::Key(_) | Event::Leave | Event::Hidden { is_locked: false } => {
-                vec![Action::Close]
-            }
+            Event::Up(_) | Event::Key(_) | Event::Leave => vec![Action::Close],
             _ => Vec::new(),
         }
     }
@@ -142,19 +140,14 @@ mod tests {
 
     #[test]
     fn a_message_ends_at_a_button_at_home_and_at_usb_but_not_at_a_lock() {
-        for event in [
-            Event::Up(AT),
-            Event::Key(Turn::Next),
-            Event::Hidden { is_locked: false },
-            Event::Leave,
-        ] {
+        for event in [Event::Up(AT), Event::Key(Turn::Next), Event::Leave] {
             assert_eq!(message().handle(event), CLOSE, "{event:?}");
         }
         for event in [
             Event::Down(AT),
             Event::Move(AT),
             Event::Cancel,
-            Event::Hidden { is_locked: true },
+            Event::Lock,
             Event::Save,
             Event::Prepare,
             Event::Notice,

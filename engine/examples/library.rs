@@ -3,7 +3,7 @@
 
 mod common;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::io;
 use std::path::Path;
 use std::time::Instant;
@@ -13,20 +13,17 @@ use engine::blocks::{Content, Section};
 use engine::chapters::{Finder, Source};
 use engine::epub::{Book, Link};
 use engine::links::note;
-use roxmltree::{Document, ParsingOptions};
 
 fn main() -> io::Result<()> {
     let paths = common::library()?;
     let start = Instant::now();
     let mut counts = BTreeMap::new();
     let mut slowest = 0;
-    let mut most_css = 0;
     for path in &paths {
         let start = Instant::now();
-        let css = count_book(path, &mut |name, amount| {
+        count_book(path, &mut |name, amount| {
             *counts.entry(name).or_insert(0) += amount;
         });
-        most_css = most_css.max(css);
         slowest = slowest.max(start.elapsed().as_millis());
     }
 
@@ -34,32 +31,19 @@ fn main() -> io::Result<()> {
     for (name, count) in counts {
         println!("{count:>12} {name}");
     }
-    println!("{most_css:>12} bytes of CSS in the book with the most");
     println!("{:>12} ms in total", start.elapsed().as_millis());
     println!("{slowest:>12} ms for the slowest book");
     Ok(())
 }
 
-/// Returns the bytes of CSS in the book.
-fn count_book(path: &Path, count: &mut impl FnMut(&'static str, usize)) -> usize {
+fn count_book(path: &Path, count: &mut impl FnMut(&'static str, usize)) {
     let book = match Book::open(path) {
         Ok(book) => book,
         Err(error) => {
             count(kind(&error), 1);
-            return 0;
+            return;
         }
     };
-    let css = css_size(&book);
-    count("books whose CSS was not counted", css.is_none() as usize);
-    let css = css.unwrap_or_default();
-    count(
-        "books with over 20 000 bytes of CSS",
-        (css > 20_000) as usize,
-    );
-    count(
-        "books with over 90 000 bytes of CSS",
-        (css > 90_000) as usize,
-    );
     count("books without title", book.title.is_empty() as usize);
     count("books without language", book.language.is_empty() as usize);
     count("books in language und", (book.language == "und") as usize);
@@ -118,40 +102,11 @@ fn count_book(path: &Path, count: &mut impl FnMut(&'static str, usize)) -> usize
     count(source, 1);
     count("chapters", chapters.len());
     count_links(&book, &sections, count);
-    css
 }
 
 fn is_utf8(bytes: &[u8]) -> bool {
     let text = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
     std::str::from_utf8(text).is_ok()
-}
-
-/// The sum of the uncompressed sizes of the CSS files in the manifest, or None
-/// if the package file cannot be parsed here. The engine does not offer its
-/// manifest, so this reads it again.
-fn css_size(book: &Book) -> Option<usize> {
-    let options = || ParsingOptions {
-        allow_dtd: true,
-        ..ParsingOptions::default()
-    };
-    let text = book.read_text("META-INF/container.xml").ok()?;
-    let container = Document::parse_with_options(&text, options()).ok()?;
-    let mut nodes = container.descendants();
-    let rootfile = nodes.find(|node| node.tag_name().name() == "rootfile")?;
-    let path = rootfile.attribute("full-path")?;
-    let text = book.read_text(path).ok()?;
-    let package = Document::parse_with_options(&text, options()).ok()?;
-    let items = package
-        .descendants()
-        .filter(|node| node.tag_name().name() == "item");
-    let sheets = items.filter_map(|item| {
-        let href = item.attribute("href")?;
-        let is_css = item.attribute("media-type") == Some("text/css") || href.ends_with(".css");
-        is_css.then(|| Link::resolve(path, href).path)
-    });
-    // A manifest can list one file twice.
-    let sheets: BTreeSet<String> = sheets.collect();
-    Some(sheets.iter().map(|sheet| book.size(sheet)).sum())
 }
 
 /// The file that a link leads to.

@@ -16,7 +16,6 @@ use engine::settings::Settings;
 use engine::text::{Shaper, built_in};
 use tools::report::Report;
 use tools::stats::Results;
-use tools::system;
 
 use crate::measures::{Bench, FEW_RUNS, Result, milliseconds, parse_place};
 
@@ -97,19 +96,17 @@ impl Bench {
 
     fn opening(&mut self, name: &str, opening: &Opening) -> Result<()> {
         self.show(name)?;
-        // Read and parse, layout, drawing and the peak memory.
-        let mut parts: [Vec<f64>; 4] = Default::default();
+        // Read and parse, layout and drawing.
+        let mut parts: [Vec<f64>; 3] = Default::default();
         let mut totals = Vec::new();
-        let mut slept = 0;
         for _ in 0..FEW_RUNS {
-            let (output, has_slept) = self.child("open", &opening.book, opening.place)?;
-            slept += has_slept as usize;
+            let output = self.child("open", &opening.book, opening.place)?;
             let numbers: Vec<f64> = output
                 .split_whitespace()
                 .map(str::parse)
                 .collect::<std::result::Result<_, _>>()?;
-            let numbers: [f64; 4] = numbers.try_into().map_err(|_| "not four numbers")?;
-            totals.push(numbers[..3].iter().sum::<f64>());
+            let numbers: [f64; 3] = numbers.try_into().map_err(|_| "not three numbers")?;
+            totals.push(numbers.iter().sum::<f64>());
             for (part, number) in parts.iter_mut().zip(numbers) {
                 part.push(number);
             }
@@ -118,22 +115,19 @@ impl Bench {
         let first = totals[0];
         self.write(Report {
             name: format!("{name}, total"),
-            unit: "ms",
             limit: None,
             results: Results::new(totals),
-            slept,
         })?;
-        let [parse, layout, draw, memory] = parts.map(|part| Results::new(part).median());
+        let [parse, layout, draw] = parts.map(|part| Results::new(part).median());
         self.line(&format!(
             "       read and parse {parse:.0} ms, layout {layout:.0} ms, drawing {draw:.0} ms; \
-             the first run {first:.0} ms; peak memory {memory:.1} MiB"
+             the first run {first:.0} ms"
         ))
     }
 }
 
 /// Runs in a new process. Does what `Reader::open` and `draw` do, in their
-/// steps, and prints how long reading and parsing, layout and drawing took,
-/// and the peak memory, which is 0 where it is not known.
+/// steps, and prints how long reading and parsing, layout and drawing took.
 pub fn open(path: &Path, item: &str, position: &str) -> Result<()> {
     let start = Instant::now();
     let place = parse_place(item, position)?;
@@ -142,7 +136,6 @@ pub fn open(path: &Path, item: &str, position: &str) -> Result<()> {
     let mut finder = Finder::new(&book);
     let settings = Settings::default();
     // A reader has three page images from the start, and this draws into one.
-    // They count in the peak memory.
     let mut images = black_box([(); 3].map(|()| GrayImage::new(settings.screen)));
     let mut parsing = start.elapsed();
     let start = Instant::now();
@@ -174,8 +167,7 @@ pub fn open(path: &Path, item: &str, position: &str) -> Result<()> {
         let drawing = start.elapsed();
 
         let [parsing, layout, drawing] = [parsing, layout_time, drawing].map(milliseconds);
-        let memory = system::peak_memory().unwrap_or(0.0);
-        println!("{parsing} {layout} {drawing} {memory}");
+        println!("{parsing} {layout} {drawing}");
         return Ok(());
     }
     Err("no text".into())

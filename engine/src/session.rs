@@ -471,21 +471,7 @@ impl Session {
         let Some(place) = self.jumps.pop() else {
             return Answer::Nothing;
         };
-        let mut is_there = false;
-        let has_moved = self.leave(|reader| {
-            is_there = reader.go_to(place).is_ok();
-            Ok(is_there)
-        });
-        let answer = match has_moved {
-            true => self.moved(),
-            false => Answer::Nothing,
-        };
-        // Exactly there, also if the look has changed and the page starts
-        // before it, which may be the page that was shown.
-        if is_there {
-            self.anchor = Some(place);
-        }
-        answer
+        self.go(|reader| reader.go_to(place).map(|()| Some(place)))
     }
 
     /// Goes elsewhere and notes the way back, if that shows another page.
@@ -503,30 +489,23 @@ impl Session {
 
     /// Goes elsewhere. `go` returns the place that it went to, if there is one.
     fn go(&mut self, go: impl FnOnce(&mut Reader) -> Result<Option<Place>, Error>) -> Answer {
-        let mut target = None;
-        let has_moved = self.leave(|reader| {
-            target = go(reader)?;
-            Ok(target.is_some())
-        });
-        let answer = match has_moved {
+        // Two pages can have the same place.
+        let page = |reader: &Reader| (reader.place().item, reader.page());
+        let from = page(&self.reader);
+        // A jump that fails, which never closes the book, or ends on the same
+        // page shows nothing new.
+        let target = go(&mut self.reader).ok().flatten();
+        let answer = match target.is_some() && page(&self.reader) != from {
             true => self.moved(),
             false => Answer::Nothing,
         };
         // Exactly there, also on the page that was shown, so that the target
-        // stays on the page when the look changes.
+        // stays on the page when the look changes. On a way back the look may
+        // have changed already, and the page starts before the target.
         if target.is_some() {
             self.anchor = target;
         }
         answer
-    }
-
-    /// Whether going elsewhere showed another page. A jump that fails, which
-    /// never closes the book, or ends on the same page changes nothing.
-    fn leave(&mut self, go: impl FnOnce(&mut Reader) -> Result<bool, Error>) -> bool {
-        // Two pages can have the same place.
-        let page = |reader: &Reader| (reader.place().item, reader.page());
-        let from = page(&self.reader);
-        matches!(go(&mut self.reader), Ok(true)) && page(&self.reader) != from
     }
 
     fn turn(&mut self, turn: Turn) -> Result<Answer, Error> {

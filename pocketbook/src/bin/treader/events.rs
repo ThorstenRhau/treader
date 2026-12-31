@@ -52,8 +52,10 @@ impl Events {
             }
             event::HIDE | event::BACKGROUND => {
                 self.twin = None;
-                Some(Event::Hidden {
-                    is_locked: keylock > 0,
+                // Going Home ends the program, and a lock does not.
+                Some(match keylock > 0 {
+                    true => Event::Lock,
+                    false => Event::Leave,
                 })
             }
             _ => {
@@ -172,12 +174,17 @@ mod tests {
     }
 
     #[test]
-    fn hide_and_background_say_whether_the_device_is_locked() {
+    fn hide_and_background_are_a_lock_if_the_device_is_locked_and_else_the_end() {
         for kind in [24, 152] {
-            for (keylock, is_locked) in [(0, false), (1, true), (2, true), (-1, false)] {
+            for (keylock, expected) in [
+                (0, Event::Leave),
+                (1, Event::Lock),
+                (2, Event::Lock),
+                (-1, Event::Leave),
+            ] {
                 assert_eq!(
                     event(kind, 0, 0, TASK, keylock),
-                    Some(Event::Hidden { is_locked }),
+                    Some(expected),
                     "{kind} {keylock}"
                 );
             }

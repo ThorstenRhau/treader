@@ -22,7 +22,7 @@ const TRANSIENT: isize = -1;
 
 macro_rules! functions {
     ($($field:ident = $name:literal: $type:ty,)*) => {
-        /// The ten functions that tReader uses.
+        /// The nine functions that tReader uses.
         pub struct Sqlite {
             $($field: $type,)*
         }
@@ -57,13 +57,12 @@ functions! {
         unsafe extern "C" fn(Statement, c_int, *const c_char, c_int, isize) -> c_int,
     step = c"sqlite3_step": unsafe extern "C" fn(Statement) -> c_int,
     column_count = c"sqlite3_column_count": unsafe extern "C" fn(Statement) -> c_int,
-    column_name = c"sqlite3_column_name": unsafe extern "C" fn(Statement, c_int) -> *const c_char,
     column_text = c"sqlite3_column_text": unsafe extern "C" fn(Statement, c_int) -> *const c_char,
     finalize = c"sqlite3_finalize": unsafe extern "C" fn(Statement) -> c_int,
 }
 
-/// A row as names and values. None is NULL.
-pub type Row = Vec<(String, Option<String>)>;
+/// The values of a row. None is NULL.
+pub type Row = Vec<Option<String>>;
 
 pub struct Database<'a> {
     sqlite: &'a Sqlite,
@@ -135,17 +134,13 @@ impl Database<'_> {
         }
         let mut rows = Vec::new();
         loop {
-            // SAFETY: the statement is prepared. The strings of a column are
-            // read before the next step, which may free them.
+            // SAFETY: the statement is prepared. The string of a column is
+            // read before the next step, which may free it.
             unsafe {
                 match (sqlite.step)(statement) {
                     ROW => rows.push(
                         (0..(sqlite.column_count)(statement))
-                            .map(|column| {
-                                let name = string((sqlite.column_name)(statement, column));
-                                let value = string((sqlite.column_text)(statement, column));
-                                (name.unwrap_or_default(), value)
-                            })
+                            .map(|column| string((sqlite.column_text)(statement, column)))
                             .collect(),
                     ),
                     DONE => return Ok(rows),
@@ -181,7 +176,7 @@ mod tests {
     }
 
     #[test]
-    fn a_query_gives_names_values_and_null() {
+    fn a_query_gives_values_and_null() {
         let Some(sqlite) = sqlite() else { return };
         let file = std::env::temp_dir().join(format!("treader-sqlite-{}", std::process::id()));
         std::fs::write(&file, "").unwrap();
@@ -194,8 +189,7 @@ mod tests {
         let rows = database.query("SELECT * FROM t", &[]).unwrap();
         let why = database.query("SELECT * FROM missing", &[]).unwrap_err();
 
-        let expected = vec![("a".into(), Some("one".into())), ("b".into(), None)];
-        assert_eq!(rows, [expected]);
+        assert_eq!(rows, [vec![Some("one".to_owned()), None]]);
         assert!(why.contains("missing"), "{why}");
         std::fs::remove_file(file).unwrap();
     }

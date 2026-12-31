@@ -10,12 +10,12 @@ use super::list::List;
 use super::menu::{self, Pages};
 use super::note::{self, Note};
 use super::pad::{self, Key, Pad};
-use super::{Align, Canvas, Style, definition, list, look, notice, progress};
+use super::{Align, Canvas, Style, definition, list, look, notice};
 use crate::blocks::Section;
 use crate::chapters::Chapter;
 use crate::choices::{Setting, Switch};
 use crate::draw::{GrayImage, Painter};
-use crate::layout::{Area, Layout, MainStyle};
+use crate::layout::Area;
 use crate::light::Light;
 use crate::places::Bookmark;
 use crate::reader::Place;
@@ -176,47 +176,11 @@ fn faults(settings: &Settings, drawn: &[Drawn]) -> Vec<String> {
     faults
 }
 
-const PAGE: &str = "<h2>The Mill</h2>
-    <p>The river ran <i>slowly</i> past the <b>old mill</b>, and nobody in the
-    village could remember a summer that had been so extraordinarily quiet. The
-    miller sat at his door and watched the water, and said that it would not
-    last.</p>";
-
-/// A page with its progress box, which the panels lie over.
-fn page(settings: Settings) -> GrayImage {
-    let section = Section::from_html("h2 { text-align: center }", &PAGE.repeat(8));
-    let main = MainStyle::of(&section.blocks);
-    let mut layout = Layout::new(section, main, settings);
-    let mut shaper = Shaper::new(vec![amaron()], "en");
-    let page = layout.page_at(0, &mut shaper).unwrap();
-    let page = layout.page(page, &mut shaper);
-    let mut image = GrayImage::new(settings.screen);
-    Painter::default().draw(&page, settings.thickness, &mut shaper, |_| None, &mut image);
-    if settings.strip > 0 {
-        let area = progress::area(&settings);
-        progress::draw(&mut image, area, 69.0 / 520.0, &[0.1, 0.35, 0.7]);
-    }
-    image
-}
-
-/// A note of so many sentences, laid out as the reader does it.
+/// A note of so many sentences, laid out and drawn by a reader.
 fn footnote(settings: &Settings, sentences: usize) -> Note {
     let text = "The miller said nothing of it to anyone. ".repeat(sentences);
-    let section = Section::from_html("", &format!("<p>{text}</p>"));
-    let main = MainStyle::of(&section.blocks);
-    let mut shaper = Shaper::new(vec![amaron()], "en");
-    let narrowed = |is_cut| note::settings(settings, is_cut);
-    let mut layout = Layout::new(section, main, narrowed(false));
-    while layout.advance(&mut shaper) {}
-    let is_cut = layout.page_count() > 1;
-    if is_cut {
-        layout.restart(narrowed(true));
-    }
-    while layout.advance(&mut shaper) {}
-    let mut image = GrayImage::new(narrowed(is_cut).screen);
-    let page = layout.page(0, &mut shaper);
-    Painter::default().draw(&page, settings.thickness, &mut shaper, |_| None, &mut image);
-    Note::new(image, is_cut)
+    let (_epub, mut reader) = definition::tests::reader(*settings);
+    reader.draw_note(Section::from_html("", &format!("<p>{text}</p>")))
 }
 
 /// A part with the settings that it is drawn with.
@@ -521,14 +485,14 @@ fn notes_and_notices(settings: Settings) -> Vec<Part> {
     ]
 }
 
-/// Draws every screen of one size, and gives each with its name and what was
+/// Draws every screen of one size, and gives the name of each with what was
 /// drawn on it.
-fn screens(width: u16, height: u16, mut each: impl FnMut(&str, &Settings, GrayImage, Vec<Drawn>)) {
+fn screens(width: u16, height: u16, mut each: impl FnMut(&str, &Settings, Vec<Drawn>)) {
     let mut settings = Settings::default();
     (settings.screen.width, settings.screen.height) = (width, height);
     let parts = [menus, panels, pads, lists, searches, notes_and_notices];
     for (name, settings, draw) in parts.into_iter().flat_map(|parts| parts(settings)) {
-        let mut image = page(settings);
+        let mut image = GrayImage::new(settings.screen);
         DRAWN.take();
         draw(&mut Canvas {
             image: &mut image,
@@ -536,7 +500,7 @@ fn screens(width: u16, height: u16, mut each: impl FnMut(&str, &Settings, GrayIm
             shaper: &mut Shaper::new(vec![amaron()], "en"),
             settings,
         });
-        each(name, &settings, image, DRAWN.take());
+        each(name, &settings, DRAWN.take());
     }
 }
 
@@ -544,7 +508,7 @@ fn screens(width: u16, height: u16, mut each: impl FnMut(&str, &Settings, GrayIm
 fn all_has_room_on_the_screens_of_the_three_devices() {
     let mut all = Vec::new();
     for (width, height) in [(1072, 1448), (1264, 1680), (788, 1576)] {
-        screens(width, height, |name, settings, _, drawn| {
+        screens(width, height, |name, settings, drawn| {
             assert!(!drawn.is_empty() || name == "note", "{name}");
             let faults = faults(settings, &drawn).into_iter();
             all.extend(faults.map(|fault| format!("{width} px, {name}: {fault}")));
