@@ -166,8 +166,10 @@ larger writes for little gain.
   together. Until the pages are counted, the share is an estimate: the
   characters up to the end of the page divided by all characters, with the sizes
   of the files in the zip for those that are not read yet. It stays below 100
-  while pages with only pictures may follow, or the library would take the book
-  as read.
+  while a file that is not read yet follows, because that may hold pages with
+  only pictures, and the library would take the book as read. So a book whose
+  last file shows nothing can end at 99 on the Clara while its pages are not
+  counted because an earlier count crashed.
 - **Page numbers** are exact when background layout ends. Until then there is an
   estimate, from the files laid out so far and their sizes in the zip. Before
   the first of them is a long one, such as at the cover, it can be far off, so
@@ -1622,7 +1624,8 @@ only **[S]**, so JPEG decoding will be slower here.
   line: 0.2.2 cannot read a name with a letter from U+00A0 to U+00ED, such as å,
   ä or é. The user asked for this fix. No book of the library
   [has such a name](library.md#defects). The copy goes when a release has the
-  change.
+  change, which nobody had reported to simplecss on that day as far as a search
+  showed.
 - simplecss reads 98.5% of the selectors in 4,354 style sheets **[T]**. It
   skips `@font-face`, which we read ourselves for the
   [fonts of a book](#the-fonts-of-a-book). Two known
@@ -1945,8 +1948,8 @@ Open, and not fixed **[T]** on the Mac
   host was tried **[U]**.
 - **Thousands of tables** in a row that each start a page fill the stack when
   the book is opened again at a late page.
-- **A tiny book** can take over 1 GB: with an entity made of other entities,
-  or with millions of empty elements.
+- **An entity made of other entities** makes a book of about 1 kB take over
+  800 MB, and millions of empty elements in a file of 63 MB take 1.4 GB.
 - **One very long CSS rule or `style` attribute** takes time that grows with the
   square of its length.
 - **Many copies of a large picture** on one page are each decoded again.

@@ -37,7 +37,8 @@ In a clone or worktree at the commit to measure, never in the main checkout. The
 first line gets the old commit from a clone of `treader-archive`:
 
 ```sh
-git fetch <the clone of treader-archive> 3ae0ceb
+git fetch <the clone of treader-archive> \
+  3ae0ceb652ae4fb341819d9df709655f4841eb5984f4de87d160d098e16604ca
 git checkout 3ae0ceb -- tools
 git apply docs/device-benchmark.patch
 scripts/build-arm
