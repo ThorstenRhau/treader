@@ -191,8 +191,10 @@ def main():
         os.environ["PATH"] = f"{rustup}/bin:{os.environ['PATH']}"
 
     packages = linked_crates()
-    own = [package for package in packages if package["source"] is None]
-    crates = [package for package in packages if package["source"]]
+    # A crate in vendor/ has no source either, but is not our own.
+    vendor = f"{Path.cwd()}/vendor/"
+    crates = [p for p in packages if p["source"] or p["manifest_path"].startswith(vendor)]
+    own = [package for package in packages if package not in crates]
     [hypher] = [package["version"] for package in crates if package["name"] == "hypher"]
     patterns = read("licenses/hypher-patterns.txt")
     if patterns.splitlines()[0] != f"hypher {hypher}":

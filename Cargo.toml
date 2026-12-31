@@ -1,3 +1,7 @@
 [workspace]
 members = ["engine", "kobo", "pocketbook", "tools"]
+exclude = ["vendor"]
 resolver = "3"
+
+[patch.crates-io]
+simplecss = { path = "vendor/simplecss" }

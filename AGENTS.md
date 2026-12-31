@@ -120,6 +120,8 @@ One Cargo workspace. Parts are added when they have content.
 - `fonts/` holds the built-in fonts with their licences.
 - `licenses/` holds the licence texts that `scripts/licenses` cannot find
   elsewhere, and the list of the hyphenation patterns' headers.
+- `vendor/simplecss/` is the crate with one changed line. Its `Cargo.toml` says
+  why, and when it goes.
 - `docs/images/` holds the README's pictures.
 - `docs/trials.md` lists what is still to try on the devices.
 - `scripts/` holds the commands below.

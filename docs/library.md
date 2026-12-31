@@ -216,11 +216,6 @@ Fonts, from the same count:
 |    34 | Control characters U+0080 to U+009F | Shows empty boxes                     |
 |    99 | `linear="no"` in the reading order  | Reads it, and treats it like the rest |
 
-simplecss 0.2.2 also cannot read a CSS name with a letter from U+00A0 to U+00ED,
-such as å, ä or é. For a class the engine then ignores the rule, and in an
-unquoted font name it can lose the declarations after it. Found on 2026-12-31.
-How many books have such names is not counted.
-
 The control characters are quotes, dashes and ellipses of Windows-1252 whose
 bytes were kept as characters, 32,411 of them. Repair such a file in Calibre.
 The counts of these two rows are from the engine on 2026-12-28.
@@ -228,6 +223,19 @@ The counts of these two rows are from the engine on 2026-12-28.
 The U+FFFD characters are in the files themselves. The engine would put them in
 place of bytes that are not UTF-8, but on 2026-12-29 none of the 70,874 spine
 files of a copy of the library had any, by the `library` example.
+
+A review on 2026-12-31 found more faults, and a throwaway program counted their
+causes in a write-protected copy of the library. The last four are left as they
+are:
+
+| Books | Cause                                           | What the engine does                       |
+| ----: | ----------------------------------------------- | ------------------------------------------ |
+|     0 | A CSS name with a letter such as å, ä or é      | Reads it, with a changed simplecss         |
+|     0 | A soft hyphen before a word                     | Adds no hyphen there                       |
+|     0 | `media="print"` on a style sheet                | Applies it, unlike an `@media print` block |
+|     4 | An embedded font with letters but without "-"   | With Book's fonts, added hyphens are boxes |
+|     6 | Accents apart from their letter                 | The dictionary does not find such a word   |
+|     3 | Joined letters as one character, such as U+FB01 | The dictionary does not find such a word   |
 
 ## What the EPUB standards ask for
 

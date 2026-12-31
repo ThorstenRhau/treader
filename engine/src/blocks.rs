@@ -1751,6 +1751,18 @@ mod tests {
         }
     }
 
+    /// simplecss 0.2.2 cannot read them, which `vendor/simplecss` changes.
+    #[test]
+    fn a_class_name_can_have_any_letter() {
+        for letter in ["å", "é", "\u{a0}", "ö", "ж"] {
+            let css = format!(".x, .n{letter}n, .y {{ text-align: center }}");
+            for class in ["x", &format!("n{letter}n"), "y"] {
+                let section = parse(&css, &format!("<p class='{class}'>a</p>"));
+                assert_eq!(section.blocks[0].align, Align::Center, "{class}");
+            }
+        }
+    }
+
     /// Each link as the text that shows it, the place that it leads to and
     /// whether it is raised, for each block with text.
     fn links(body: &str) -> Vec<Vec<(String, String, bool)>> {

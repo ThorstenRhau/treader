@@ -1,0 +1,19 @@
+# simplecss 0.2.2 from crates.io with one change, in `is_non_ascii` of
+# src/stream.rs: 237 is octal in the CSS standard. Without it, names with
+# letters such as å, ä and é cannot be read. Remove this copy, and the patch in
+# the workspace's Cargo.toml, once a release has the change.
+[package]
+name = "simplecss"
+version = "0.2.2"
+license = "Apache-2.0 OR MIT"
+edition = "2021"
+description = "A simple CSS 2 parser and selector."
+repository = "https://github.com/linebender/simplecss"
+publish = false
+
+[features]
+default = ["std"]
+std = ["log/std"]
+
+[dependencies]
+log = { version = "0.4.22", default-features = false }

@@ -1615,6 +1615,11 @@ only **[S]**, so JPEG decoding will be slower here.
   an error with a reason. A book that cannot be opened goes to Kobo's reader on
   the Clara and shows a page with the reason on a PocketBook. A damaged chapter
   that is met while reading closes the book.
+- simplecss is a copy in `vendor/simplecss` since 2026-12-31, with one changed
+  line: 0.2.2 cannot read a name with a letter from U+00A0 to U+00ED, such as å,
+  ä or é. The user asked for this fix. No book of the library
+  [has such a name](library.md#defects). The copy goes when a release has the
+  change.
 - simplecss reads 98.5% of the selectors in 4,354 style sheets **[T]**. It
   skips `@font-face`, which we read ourselves for the
   [fonts of a book](#the-fonts-of-a-book). Two known
