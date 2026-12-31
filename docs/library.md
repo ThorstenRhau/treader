@@ -225,17 +225,20 @@ place of bytes that are not UTF-8, but on 2026-12-29 none of the 70,874 spine
 files of a copy of the library had any, by the `library` example.
 
 A review on 2026-12-31 found more faults, and a throwaway program counted their
-causes in a write-protected copy of the library. The last four are left as they
-are:
+causes in a write-protected copy of the library. The last four were left as
+they were at first, and fixed later that day:
 
-| Books | Cause                                           | What the engine does                       |
-| ----: | ----------------------------------------------- | ------------------------------------------ |
-|     0 | A CSS name with a letter such as å, ä or é      | Reads it, with a changed simplecss         |
-|     0 | A soft hyphen before a word                     | Adds no hyphen there                       |
-|     0 | `media="print"` on a style sheet                | Applies it, unlike an `@media print` block |
-|     4 | An embedded font with letters but without "-"   | With Book's fonts, added hyphens are boxes |
-|     6 | Accents apart from their letter                 | The dictionary does not find such a word   |
-|     3 | Joined letters as one character, such as U+FB01 | The dictionary does not find such a word   |
+| Books | Cause                                           | What the engine does                         |
+| ----: | ----------------------------------------------- | -------------------------------------------- |
+|     0 | A CSS name with a letter such as å, ä or é      | Reads it, with a changed simplecss           |
+|     0 | A soft hyphen before a word                     | Adds no hyphen there                         |
+|     0 | `media="print"` on a style sheet                | Skips it, like an `@media print` block       |
+|     4 | An embedded font with letters but without "-"   | With Book's fonts, hyphenates no word in it  |
+|     6 | Accents apart from their letter                 | Asks the dictionary for the one letter       |
+|     3 | Joined letters as one character, such as U+FB01 | Asks the dictionary for the separate letters |
+
+The dictionary change covers the accented letters of Latin-1
+([design](design.md#the-dictionary)).
 
 ## What the EPUB standards ask for
 
