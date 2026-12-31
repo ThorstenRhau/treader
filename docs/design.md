@@ -700,10 +700,10 @@ the user asked on 2026-12-30 to be able to see which version runs on each
 device. It is what `git describe` says of the built
 commit: `v0.1.0` on the commit of a tag, and `v0.1.0-3-g1a2b3c4` three commits
 after it, with `-dirty` when changes were not committed. The scripts that build
-for a device pass it to the build, see "Versions" in
-[AGENTS.md](../AGENTS.md). Any other build shows `dev`. The longest version that
-is likely, such as `v10.10.10-999-g1a2b3c4-dirty`, has room on the Q. It was in
-the menu for a part of that day.
+for a device pass it to the build, see
+[Versions and releases](releasing.md). Any other build shows `dev`. The longest
+version that is likely, such as `v10.10.10-999-g1a2b3c4-dirty`, has room on the
+Q. It was in the menu for a part of that day.
 
 - Line spacing goes in steps of 5 from 90 to 170 percent ([why](#line-spacing)).
 - Margins are one value: the sides, with the top and the bottom half of it. It
@@ -1690,12 +1690,12 @@ with the licence texts of everything in its programs, made by
 
 One Cargo workspace. Parts are added when they have content.
 
-| Part         | Content                                                                                                    |
-| ------------ | ---------------------------------------------------------------------------------------------------------- |
-| `engine`     | Library. [Structure](../AGENTS.md#structure) lists its modules. No Qt, Nickel or InkView types             |
-| `kobo`       | The plugin for Nickel: a small C++ library, and `engine` with a C interface as a second library            |
-| `pocketbook` | A program that loads InkView and calls `engine` itself. It has run on the Q and the Era Lite               |
-| `tools`      | `bench`, for the Mac, and `snapshot`, for the devices                                                      |
+| Part         | Content                                                                                         |
+| ------------ | ----------------------------------------------------------------------------------------------- |
+| `engine`     | Library. [Modules](../engine/AGENTS.md#modules) lists them. No Qt, Nickel or InkView types      |
+| `kobo`       | The plugin for Nickel: a small C++ library, and `engine` with a C interface as a second library |
+| `pocketbook` | A program that loads InkView and calls `engine` itself. It has run on the Q and the Era Lite    |
+| `tools`      | `bench`, for the Mac, and `snapshot`, for the devices                                           |
 
 As planned on 2026-12-28, `pocketbook` is a Rust program of its own that calls
 `engine::session::Session` directly, with its touch and timer rules in a module

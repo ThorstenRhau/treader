@@ -21,8 +21,11 @@
   is not in the repository and does not stay on a device.
 - [What is still to try on the devices](trials.md): the steps for whoever tries
   a new build on the Clara or a PocketBook.
+- [Versions and releases](releasing.md): how a version is tagged, how a build
+  gets it, and how a release on GitHub is made.
 
-[AGENTS.md](../AGENTS.md) holds the commands and the rules for contributors.
+[AGENTS.md](../AGENTS.md) holds the rules for contributors and names the
+`AGENTS.md` of each folder, which holds its commands and details.
 
 The public repository starts with one commit, which holds the state of the
 work until then. The commit ids and the tags `v0.1.0` and `v0.2.0` that these
