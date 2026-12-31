@@ -8,7 +8,7 @@
 //! page.
 
 use std::fs::{self, File};
-use std::io;
+use std::io::{self, ErrorKind};
 use std::path::Path;
 
 use crate::reader::Place;
@@ -18,7 +18,7 @@ pub fn read(file: &Path, book: &str) -> Option<Place> {
 }
 
 pub fn write(file: &Path, book: &str, place: Place) -> io::Result<()> {
-    write_file(file, replace(&read_lines(file), book, place).as_bytes())
+    write_file(file, replace(&lines_to_keep(file)?, book, place).as_bytes())
 }
 
 /// Whether the user chose the fonts of a book.
@@ -31,7 +31,7 @@ pub fn set_book_fonts(file: &Path, book: &str, wanted: bool) -> io::Result<()> {
     if has_book_fonts(file, book) == wanted {
         return Ok(());
     }
-    let books = read_lines(file);
+    let books = lines_to_keep(file)?;
     let others = books.lines().filter(|line| *line != book);
     let mine = wanted.then_some(book);
     let books: String = others.chain(mine).map(|line| format!("{line}\n")).collect();
@@ -57,7 +57,7 @@ pub fn bookmarks(file: &Path, book: &str) -> Vec<Bookmark> {
 
 /// Writes these as the bookmarks of a book. All other lines stay.
 pub fn write_bookmarks(file: &Path, book: &str, bookmarks: &[Bookmark]) -> io::Result<()> {
-    let old = read_lines(file);
+    let old = lines_to_keep(file)?;
     let others = old
         .lines()
         .filter(|line| parse_bookmark(line).is_none_or(|(_, path)| path != book));
@@ -73,9 +73,20 @@ pub fn write_bookmarks(file: &Path, book: &str, bookmarks: &[Bookmark]) -> io::R
     write_file(file, text.as_bytes())
 }
 
-/// Bytes that are no text damage only their own line.
+/// The text of a file, which is empty if it cannot be read.
 pub fn read_lines(file: &Path) -> String {
-    String::from_utf8_lossy(&fs::read(file).unwrap_or_default()).into_owned()
+    lines_to_keep(file).unwrap_or_default()
+}
+
+/// The text of a file that is about to be replaced. Only a missing one is
+/// empty: after another error, the lines of all other books would be lost.
+/// Bytes that are no text damage only their own line.
+fn lines_to_keep(file: &Path) -> io::Result<String> {
+    match fs::read(file) {
+        Ok(bytes) => Ok(String::from_utf8_lossy(&bytes).into_owned()),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(String::new()),
+        Err(error) => Err(error),
+    }
 }
 
 fn parse_bookmark(line: &str) -> Option<(Bookmark, &str)> {
@@ -136,6 +147,8 @@ fn replace(places: &str, book: &str, place: Place) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::fs::Permissions;
+    use std::os::unix::fs::PermissionsExt;
     use std::path::PathBuf;
 
     use super::*;
@@ -206,6 +219,36 @@ mod tests {
         let books = ["a", "c", "d"].map(|name| format!("/books/{name}.epub"));
         let chosen = books.map(|book| has_book_fonts(&file.0, &book));
         assert_eq!(chosen, [false, true, true]);
+    }
+
+    /// A card can fail to read a file and still take a new one in its place.
+    #[test]
+    fn a_file_that_cannot_be_read_is_not_replaced() {
+        let book = "/books/a.epub";
+        let text = "1 20 0 /books/b.epub\tWords\n/books/b.epub\n";
+        let file = TestFile::new("unreadable", text.as_bytes());
+        let set_mode = |mode| fs::set_permissions(&file.0, Permissions::from_mode(mode)).unwrap();
+        let bookmark = Bookmark {
+            place: Place::new(3, 0),
+            words: "Words".to_owned(),
+        };
+
+        set_mode(0o000);
+        assert!(write(&file.0, book, Place::new(3, 0)).is_err());
+        assert!(set_book_fonts(&file.0, book, true).is_err());
+        // Nothing to write, so other changed settings are not held up.
+        assert!(set_book_fonts(&file.0, book, false).is_ok());
+        assert!(write_bookmarks(&file.0, book, &[bookmark]).is_err());
+        set_mode(0o600);
+        assert_eq!(fs::read_to_string(&file.0).unwrap(), text);
+    }
+
+    #[test]
+    fn a_missing_file_is_written() {
+        let file = TestFile::new("missing", b"");
+        fs::remove_file(&file.0).unwrap();
+        write(&file.0, "/books/a.epub", Place::new(3, 0)).unwrap();
+        assert_eq!(read(&file.0, "/books/a.epub"), Some(Place::new(3, 0)));
     }
 
     #[test]

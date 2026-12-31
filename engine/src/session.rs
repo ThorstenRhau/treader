@@ -286,10 +286,12 @@ impl Session {
     pub fn save(&mut self) -> io::Result<()> {
         self.turns = 0;
         self.time.stop(SystemTime::now());
-        self.write_place()?;
+        // Its file can stay unreadable, which must not hold up the rest.
+        let place = self.write_place();
         self.write_choices()?;
         self.write_bookmarks()?;
-        self.reader.save_cache(&self.cache)
+        self.reader.save_cache(&self.cache)?;
+        place
     }
 
     /// Where the reader is, which is at or after the start of the shown page.
@@ -1235,6 +1237,18 @@ mod tests {
             let session = test.open().unwrap();
             assert_eq!(session.reader.place(), Place::new(opened, 0));
         }
+    }
+
+    #[test]
+    fn a_place_that_cannot_be_written_keeps_nothing_else_from_the_save() {
+        let test = Test::new(&[&text(60)]);
+        let mut session = test.open().unwrap();
+        session.work(&mut || false);
+        session.swipe(NEXT);
+        // A folder is where the file should be.
+        std::fs::create_dir(&test.places).unwrap();
+        assert!(session.save().is_err());
+        assert!(test.open().unwrap().status().is_exact);
     }
 
     #[test]
