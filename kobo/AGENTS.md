@@ -29,6 +29,17 @@ Clara since 2026-12-28. [How it works](../docs/integration.md#the-plugin).
   `scripts/build-plugin` after every change in `kobo/`.
 - `scripts/build-arm` links the Clara with `scripts/clara.ld`, because of the
   [loader problem](../docs/devices.md#loader-problem).
+- `libtreader.so`, the C++ part, builds byte for byte the same while `plugin/`
+  and `nickelhook/` are unchanged. On 2026-12-31 the one built at `d2666f7` had
+  the SHA-256 of the one in the released v0.3.1 package. So its checksum tells
+  whether a device has the C++ part of a checkout, which matters before a trial
+  of a change in `plugin.cpp`. `libtreader_engine.so` holds the version and
+  differs between any two commits.
+- The tests in `src/lib.rs` call `treader_open`, which gives the whole process a
+  panic hook that writes into the test's folder. A failed assertion there prints
+  only `FAILED`. To read its message, put `let _ = panic::take_hook();` before
+  the failing line for a moment and run that test alone (met twice on
+  2026-12-31, while the tests of `ffa5ad9` were written and reviewed).
 
 ## Rules
 
