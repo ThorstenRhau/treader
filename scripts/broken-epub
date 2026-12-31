@@ -6,6 +6,7 @@
 set -euo pipefail
 
 [[ $# == 1 ]] || { echo "usage: $0 <new file>" >&2; exit 2; }
+[[ ! -e $1 ]] || { echo "$1 already exists" >&2; exit 1; }
 out=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -29,4 +30,6 @@ cat >text.xhtml <<'END'
 <html xmlns="http://www.w3.org/1999/xhtml"><head><title>Broken</title></head><body>
 <p>tReader cannot read this book, because this paragraph has no end.
 END
-zip -q -X "$out" mimetype META-INF/container.xml book.opf text.xhtml
+# Moved, because zip adds an ending to a name without one.
+zip -q -X book.epub mimetype META-INF/container.xml book.opf text.xhtml
+mv book.epub "$out"

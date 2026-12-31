@@ -3,9 +3,10 @@
 # benchmark. The text is number 145 at Project Gutenberg, which is in the public
 # domain.
 #
-#   scripts/long-chapter <file>
+#   scripts/long-chapter <new file>
 set -euo pipefail
 
+[[ ! -e $1 ]] || { echo "$1 already exists" >&2; exit 1; }
 out=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 folder=$(mktemp -d)
 trap 'rm -r "$folder"' EXIT
@@ -43,5 +44,6 @@ END
   echo '</body></html>'
 } >chapter.xhtml
 
-rm -f "$out"
-zip -q -X "$out" META-INF/container.xml book.opf chapter.xhtml
+# Moved, because zip adds an ending to a name without one.
+zip -q -X book.epub META-INF/container.xml book.opf chapter.xhtml
+mv book.epub "$out"

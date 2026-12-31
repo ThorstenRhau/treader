@@ -153,7 +153,7 @@ One Cargo workspace. Parts are added when they have content.
   the Rust part but not the C++ part, so run this after a change in `kobo/`.
 - `scripts/version` prints the [version](#versions) of this checkout, such as
   `v0.1.0` or `v0.1.0-3-g1a2b3c4-dirty`.
-- `scripts/long-chapter <file>` writes the book with one long chapter for the
+- `scripts/long-chapter <new file>` writes the book with one long chapter for the
   benchmark. `bench` takes a file that names the user's books, so keep it out of
   the repository, like the results. `tools/src/bin/bench/books.rs` describes it.
 - `TREADER_LIBRARY=<folder> cargo run --release --example library` reads every
