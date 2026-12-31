@@ -275,8 +275,9 @@ scripts/build-pocketbook <new folder>  # the packages for both PocketBooks
 ```
 
 `scripts/check` also needs `cargo-nextest` and `rumdl`. [AGENTS.md](AGENTS.md)
-lists every command and the rules for the code. It is written for the AI
-coding agents that work on tReader, and it is useful for people too.
+holds the rules for the code, and the `AGENTS.md` in each folder its commands
+and details. They are written for the AI coding agents that work on tReader,
+and they are useful for people too.
 
 ## Report a problem
 
