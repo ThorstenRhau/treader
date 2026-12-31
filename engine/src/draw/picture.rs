@@ -88,6 +88,8 @@ pub fn size(bytes: &[u8]) -> Option<(u32, u32)> {
 fn jpeg_size(mut rest: &[u8]) -> Option<(u32, u32)> {
     loop {
         rest = match rest {
+            // Any number of these bytes may stand before a marker.
+            [0xff, 0xff, ..] => &rest[1..],
             // Markers without a length.
             [0xff, 0x01 | 0xd0..=0xd7, ..] => &rest[2..],
             // The start of a frame. The other three numbers in this range are
@@ -568,6 +570,9 @@ mod tests {
         let gif = gif(300, 2, [0, 0, 1, 1], &[0]);
         assert_eq!(size(&gif), Some((300, 2)));
         assert_eq!(size(&jpeg_claiming(GRAY, 9, 700)), Some((9, 700)));
+        // A marker may have more of its first byte before it.
+        let filled = [&GRAY[..2], &[0xff, 0xff], &GRAY[2..]].concat();
+        assert_eq!(size(&filled), Some((32, 32)));
     }
 
     #[test]
