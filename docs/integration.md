@@ -1130,11 +1130,13 @@ Wiktionary, under CC BY-SA 4.0. Its files were surveyed on the Mac on
 - Binary search needs the place of entry number n, which the files do not
   give. So at the first use tReader writes two side files beside the
   dictionary, `<name>.idx.treader` and `<name>.syn.treader`: the offset of each
-  entry as a big-endian `u32`. It reads the index as a stream, writes to a name
-  that ends in `.new`, syncs that file to the drive and renames it, so a side
-  file that is there is whole. A side file is written again when its size is
-  not four times the count that the `.ifo` says. Kobalt keeps such files too,
-  as `.kobalt` **[S]**.
+  entry and of the end of the index, each as a big-endian `u32`. It reads the
+  index as a stream, writes to a name that ends in `.new`, syncs that file to
+  the drive and renames it, so a side file that is there is whole. A side file
+  is written again when it does not have one number more than the `.ifo` counts,
+  or its last number is not the size of the index, as after a new edition of the
+  dictionary. The end is in it since 2026-12-31, so older side files are written
+  again once. Kobalt keeps such files too, as `.kobalt` **[S]**.
 - In the same pass tReader checks the index. An index whose count differs from
   the `.ifo`, or whose words are not in StarDict's order, is a reason that
   names the file, such as `en-en.idx: entry 7 is not in StarDict's order`. A

@@ -266,16 +266,17 @@ struct Index {
 }
 
 impl Index {
-    /// Writes the side file if it is not there or not of the size that `count`
-    /// entries give.
+    /// Writes the side file if it is not there, or not for `count` entries and
+    /// an index of this size.
     fn open(path: PathBuf, count: u64, numbers: usize) -> Result<Self, String> {
+        let open = |path: &Path| File::open(path).map_err(|error| wrong(path, error));
+        let file = open(&path)?;
+        let size = file.metadata().map_err(|error| wrong(&path, error))?.len();
         let side = with(&path, ".treader");
-        if fs::metadata(&side).map(|side| side.len()).ok() != Some(4 * count) {
+        if !read_end(&side).is_ok_and(|end| end == (4 * count, size)) {
             write_offsets(&path, &side, count, numbers)?;
         }
-        let open = |path: &Path| File::open(path).map_err(|error| wrong(path, error));
-        let (file, offsets) = (open(&path)?, open(&side)?);
-        let size = file.metadata().map_err(|error| wrong(&path, error))?.len();
+        let offsets = open(&side)?;
         Ok(Index {
             path,
             file,
@@ -349,10 +350,20 @@ fn compare(one: &[u8], other: &[u8], is_folded: bool) -> Ordering {
     }
 }
 
-/// Writes the side file of an index: where each entry starts, as a big-endian
-/// `u32`. The side file gets its name when it is whole and on the drive, so one
-/// that is there was written to its end. A file that could not be written to
-/// its end is removed.
+/// Where the last number of a side file is, and that number: the size of the
+/// index that it was made for.
+fn read_end(side: &Path) -> io::Result<(u64, u64)> {
+    let file = File::open(side)?;
+    let at = file.metadata()?.len().saturating_sub(4);
+    let mut end = [0; 4];
+    file.read_exact_at(&mut end, at)?;
+    Ok((at, be32(&end).into()))
+}
+
+/// Writes the side file of an index: where each entry starts and where the last
+/// one ends, as a big-endian `u32`. The side file gets its name when it is whole
+/// and on the drive, so one that is there was written to its end. A file that
+/// could not be written to its end is removed.
 fn write_offsets(path: &Path, side: &Path, count: u64, numbers: usize) -> Result<(), String> {
     let new = with(side, ".new");
     let renamed = || fs::rename(&new, side).map_err(|error| wrong(&new, error));
@@ -391,6 +402,9 @@ fn read_offsets(path: &Path, new: &Path, count: u64, numbers: usize) -> Result<(
         let why = format!("has {found} entries, and the .ifo file says {count}");
         return Err(wrong(path, why));
     }
+    offsets
+        .write_all(&(at as u32).to_be_bytes())
+        .map_err(written)?;
     let file = offsets
         .into_inner()
         .map_err(|error| written(error.into_error()))?;
@@ -861,14 +875,16 @@ mod tests {
         let folder = Folder::made_up("side");
         assert_eq!(headwords(folder.look_up("weirs")), ["weir"]);
         let (words, forms) = (folder.file("idx.treader"), folder.file("syn.treader"));
-        assert_eq!(fs::read(&words).unwrap().len(), 4 * WORDS.len());
-        assert_eq!(fs::read(&forms).unwrap().len(), 4 * FORMS.len());
+        let mut side = fs::read(&words).unwrap();
+        assert_eq!(side.len(), 4 * WORDS.len() + 4);
+        assert_eq!(fs::read(&forms).unwrap().len(), 4 * FORMS.len() + 4);
         assert!(!folder.file("idx.treader.new").exists());
         assert!(!folder.file("syn.treader.new").exists());
 
-        // A side file of the right size is taken as it is. Here every entry
-        // is said to start where the first one does, "leaf".
-        fs::write(&words, [0; 4 * WORDS.len()]).unwrap();
+        // A side file for an index of this size is taken as it is. Here every
+        // entry is said to start where the first one does, "leaf".
+        side[..4 * WORDS.len()].fill(0);
+        fs::write(&words, side).unwrap();
         let mut stardict = folder.stardict();
         assert_eq!(stardict.look_up("weir"), Ok(Vec::new()));
         assert_eq!(headwords(stardict.look_up("leaf")), ["leaf"; 3]);
@@ -888,6 +904,23 @@ mod tests {
         assert_eq!(good("syn.treader"), forms);
         fs::remove_file(folder.file("syn.treader")).unwrap();
         assert_eq!(good("syn.treader"), forms);
+    }
+
+    /// It has the same name and the same number of entries.
+    #[test]
+    fn a_new_edition_gets_new_side_files() {
+        let folder = Folder::new("edition");
+        for first in ["dam", "damm"] {
+            let words = [
+                (first, "a wall"),
+                ("mill", "grinds"),
+                ("weir", "a low wall"),
+            ];
+            write(&folder.0, "d", &words, &[], CHUNK);
+            for word in [first, "mill", "weir"] {
+                assert_eq!(headwords(folder.look_up(word)), [word]);
+            }
+        }
     }
 
     #[test]
