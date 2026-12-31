@@ -109,6 +109,15 @@ install that day showed in [what the user then saw](#treader-on-the-clara).
   drive had no `last-error.log` and no `._KoboRoot.tgz`. The user found that
   the Clara restarted, that the Layout tab shows `v0.3.2` and that a book opens
   at its place. The drive was not read afterwards.
+- Later still on 2026-12-31 the package of the tag `v0.3.3` was copied, with
+  matching bytes, and the drive was ejected **[T]**. `broken.epub` was not
+  copied. The drive had no `last-error.log`. It had `.kobo/._KoboRoot.tgz`,
+  which by its date the copy of `v0.3.2` had left, and that update worked all
+  the same. It was deleted before the copy, and the new one after it. While the
+  drive was connected, macOS also made `.kobo/._KoboReader.sqlite`, which holds
+  only the attribute `com.apple.provenance`. The database itself was not
+  changed, and the file was left there. The user found that `v0.3.3` works. The
+  drive was not read afterwards.
 - After a clean-up of the drive on 2026-12-28, `.adds/treader`
   held exactly `enabled`, `places`, `settings.txt`, `bookmarks`, `book-fonts`
   and the folder `cache`, and `last-error.log` comes only after an error. The
@@ -323,6 +332,13 @@ dictionary and the page counts of the opened books were in the new format
 bytes. The launchers were already those of the tag, and `broken.epub` was not
 copied. The user found that `v0.3.1` works on both. Their drives were not read
 after that.
+
+Later on 2026-12-31 the program of the tag `v0.3.3` was copied to both readers,
+with matching bytes, `system/treader/._treader` was deleted and each drive was
+ejected **[T]**. Both had the program of `v0.3.1` until then, so `v0.3.2` never
+ran on them. The launchers were already those of the tag, `broken.epub` was not
+copied, and `last-error.log` had no line since 2026-12-29 on either. The user
+found that `v0.3.3` works on both. The drives were not read after that.
 
 Each copy of 2026-12-30 with `cp -X` left a `._` file beside each of the three
 files, on both readers **[T]**. `treader-setup` and the commands of the
