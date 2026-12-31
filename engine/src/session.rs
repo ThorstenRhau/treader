@@ -1602,13 +1602,16 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(
+        not(debug_assertions),
+        ignore = "the panic comes from an overflow check"
+    )]
     fn a_look_that_crashes_the_drawing_is_not_kept() {
         let test = Test::new(&[&text(9)]);
         let mut session = test.open().unwrap();
         test.keep_choices(&mut session);
         // The text can be laid out in this look, but the progress box does not
-        // fit above the bottom margin, so that drawing it panics. That needs
-        // the overflow checks of a test build.
+        // fit above the bottom margin, so that drawing it panics.
         let settings = Settings {
             margins: Margins {
                 top: 0,

@@ -1037,11 +1037,20 @@ mod tests {
         }
     }
 
+    /// A book so long that one call cannot count it. A release build on the Mac
+    /// counts one of its long files in about the time of a call.
+    fn long_epub() -> TestEpub {
+        let text = "<p>The river ran slowly past the old mill in the summer.</p>";
+        let file = |paragraphs| format!("<html><body>{}</body></html>", text.repeat(paragraphs));
+        let (short, long) = (file(90), file(9000));
+        let mut files = vec![short.as_str()];
+        files.resize(5, &long);
+        TestEpub::files(&files)
+    }
+
     #[test]
     fn a_book_that_crashed_while_counting_opens_without_it() {
-        // Long enough that one call cannot count it.
-        let text = "<p>The river ran slowly past the old mill in the summer.</p>".repeat(9000);
-        let long = epub(&format!("<html><body>{text}</body></html>"));
+        let long = long_epub();
         let folder = Folder::new("counting");
         let counting = folder.0.join("counting");
         // What the menu says about the pages, as the pixels of its left third.
@@ -1107,8 +1116,7 @@ mod tests {
 
     #[test]
     fn a_panic_while_counting_does_not_come_back() {
-        let text = "<p>The river ran slowly past the old mill in the summer.</p>".repeat(9000);
-        let long = epub(&format!("<html><body>{text}</body></html>"));
+        let long = long_epub();
         let folder = Folder::new("counting-panic");
         unsafe {
             let book = folder.open(&long.path);

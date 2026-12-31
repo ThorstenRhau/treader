@@ -2643,7 +2643,7 @@ builds unless the row says otherwise.
 | One word of 65,535, 65,536 or 66,000 letters                              | drawn                    |
 | One word of 67,000 letters or more                                        | layout panics            |
 | A selector with 100,000 comments, debug build                             | stack overflow           |
-| `font-size: 1e30em`, debug build                                          | panic                    |
+| A `font-size` of a 1 with 30 zeros, in `em`, debug build                  | panic                    |
 
 A review on 2026-12-31 found more, with made-up input in release builds on the
 Mac:
@@ -2682,7 +2682,11 @@ below 1,000 bytes **[U]**.
 - The panic of a long word is in `engine/src/layout/mod.rs` ("byte range starts
   at ... but ends at ..."). A glyph's place in its word is kept in 16 bits
   (`Glyph.offset`, the cast in `engine/src/text/mod.rs`).
-- The panic at `1e30em` is a multiplication in
-  `engine/src/layout/paragraph.rs`.
+- The panic at the huge `font-size` is a multiplication in
+  `engine/src/layout/paragraph.rs`. The number has to be written out with its
+  zeros. The engine does not read the form `1e30em` and leaves that declaration
+  out, so a book with it is drawn as if it had none. Tried again on 2026-12-31
+  with the `render` example: the debug build panics, the release build draws
+  the page **[T]**.
 - In the release build for the Clara's target, simplecss's tokenizer has a loop
   where the debug build calls itself for comments **[S]**, read in the assembly.

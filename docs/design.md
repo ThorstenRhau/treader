@@ -2031,8 +2031,9 @@ Open, and not fixed **[T]** on the Mac
   sound HTML, but no real book with it is known.
 - **A word wider than the line, with a style of its own for each letter**, runs
   off the screen. A decorated title could have this.
-- **In debug builds only**, a selector with 100,000 comments fills the stack and
-  `font-size: 1e30em` panics.
+- **In debug builds only**, a selector with 100,000 comments fills the stack,
+  and a `font-size` of a 1 with 30 zeros, in `em`, panics. The number has to be
+  written out: the form `1e30em` is not read, and its declaration is left out.
 
 ## PocketBook
 
