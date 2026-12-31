@@ -72,7 +72,9 @@ struct Advances(Vec<i32>);
 pub struct Metrics {
     pub units_per_em: i32,
     pub space: i32,
-    pub hyphen: i32,
+    /// False for any font without a "-", such as one of a book that is cut down
+    /// to its letters. Words in it are not hyphenated.
+    pub has_hyphen: bool,
     /// The part of a hyphen that hangs into the margin.
     pub hyphen_hang: i32,
     pub capital_height: i32,
@@ -217,7 +219,7 @@ impl Shaper {
         let shaped_a = self.shape(place, "a", &[]).glyphs[0].id;
         let metrics = &mut self.faces[place].metrics;
         metrics.space = space;
-        metrics.hyphen = hyphen.width;
+        metrics.has_hyphen = hyphen.missing() == 0;
         metrics.hyphen_hang = hyphen.hang_right;
         // A font of a book can be cut down to a few letters, without the "H". Its
         // capitals are then taken to be of a common height, since a drop cap is
@@ -349,11 +351,14 @@ impl Shaper {
         best
     }
 
-    /// Shapes a word that may be hyphenated at the given byte offsets.
+    /// Shapes a word that may be hyphenated at the given byte offsets, if the
+    /// face has a "-".
     pub fn shape(&mut self, face: usize, text: &str, hyphens: &[usize]) -> Word {
         let glyphs = self.glyphs(face, text);
+        let has_hyphen = self.metrics(face).has_hyphen;
         let hyphens = hyphens
             .iter()
+            .filter(|_| has_hyphen)
             .map(|&offset| self.hyphen(face, text, &glyphs, offset))
             .collect();
         let hang = |c: Option<char>, hangs: fn(char) -> bool, glyph: Option<&Glyph>| {

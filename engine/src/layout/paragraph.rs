@@ -257,14 +257,15 @@ impl Paragraph {
                     .map(|at| at - start)
                     .collect();
                 let shown = shown_text(&text.text[part.clone()], is_small);
-                let gap = if part.end == word.end {
+                let is_last = part.end == word.end;
+                let word = shaper.shape_complete(self.faces[index], &shown, &inside);
+                let gap = if is_last {
                     gap
-                } else if hyphens.contains(&end) {
+                } else if hyphens.contains(&end) && shaper.metrics(word.face).has_hyphen {
                     Gap::Hyphen
                 } else {
                     Gap::Join
                 };
-                let word = shaper.shape_complete(self.faces[index], &shown, &inside);
                 let hyphenated = match gap {
                     Gap::Hyphen => shaper.shape(word.face, &format!("{shown}-"), &[]).width,
                     _ => 0,
@@ -1059,7 +1060,9 @@ mod tests {
     use crate::blocks::{Content, Section};
     use crate::layout::MainStyle;
     use crate::settings::Settings;
-    use crate::test_fonts::{AMARON, LITERATA, SOURCE_SERIF, with_empty_glyph, with_units_per_em};
+    use crate::test_fonts::{
+        AMARON, LITERATA, SOURCE_SERIF, with_empty_glyph, with_glyphs, with_units_per_em,
+    };
     use crate::text::{Face, Family, literata, source_serif};
 
     /// A paragraph that is broken into lines, with 40 px text.
@@ -1527,6 +1530,56 @@ mod tests {
         assert_eq!(paragraph.lines(), ["unbeliev-", "able"]);
         assert_eq!(faces(paragraph.glyphs(0)), [false, true]);
         assert_eq!(faces(paragraph.glyphs(1)), [true]);
+    }
+
+    #[test]
+    fn a_font_without_a_hyphen_gets_none_added() {
+        // The first glyph that this font of a book lacks is its "-". It keeps
+        // the letters, the comma, the full stop and the space.
+        let cut = with_glyphs(AMARON[0], Some(1230));
+        for (body, width) in [
+            (LONG, 400),
+            (
+                "<p>exten&#173;sive exten&#173;sive exten&#173;sive</p>",
+                300,
+            ),
+            ("<p>so so under<i>standing</i></p>", 290),
+        ] {
+            let [whole, mut cut] = [AMARON[0], &cut].map(|file| {
+                let family = Family::of_book([Some(file.to_vec()), None, None, None]).unwrap();
+                Broken::in_fonts(vec![family], body, width, |_, _| {})
+            });
+            let hyphens = |broken: &Broken| {
+                let lines = broken.paragraph.lines.iter();
+                lines.filter(|line| line.hyphen).count()
+            };
+            assert!(hyphens(&whole) > 0, "{body}");
+            assert_eq!(hyphens(&cut), 0, "{:?}", cut.lines());
+            for line in 0..cut.paragraph.lines.len() {
+                // No glyph is missing either.
+                families(&mut cut, line);
+            }
+        }
+    }
+
+    #[test]
+    fn a_hyphen_between_styles_needs_one_only_in_the_font_that_draws_it() {
+        // The first part has a letter that the font of the book lacks too, so
+        // it is set in Literata, which has a "-".
+        let cut = with_glyphs(AMARON[0], Some(1230));
+        let of_book = Family::of_book([Some(cut), None, None, None]).unwrap();
+        let half = BREATHING.repeat(6);
+        let body = format!("<p>{half}&#173;<i>standing</i></p>");
+        let mut paragraph =
+            Broken::in_fonts(vec![literata(), of_book], &body, 250, |settings, _| {
+                settings.family = 1;
+            });
+        assert_eq!(
+            paragraph.lines(),
+            [format!("{half}\u{ad}-"), "standing".into()]
+        );
+        assert_eq!(families(&mut paragraph, 0), [(0, false)]);
+        assert_eq!(families(&mut paragraph, 1), [(1, true)]);
     }
 
     /// A paragraph with a drop cap of a size, in multiples of the text size.

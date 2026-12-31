@@ -28,7 +28,7 @@ use crate::text::Shaper;
 /// Raise this whenever a book gets other page starts or chapters than before,
 /// also through a new version of a built-in font, or the format changes. A test
 /// below notices most of these changes.
-const VERSION: u32 = 10;
+const VERSION: u32 = 11;
 
 /// The complete page tables of some looks, each with the hash of its look.
 pub type Looks = Vec<(u64, PageTable)>;

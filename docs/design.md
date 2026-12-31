@@ -1548,6 +1548,10 @@ What **Book's fonts** does:
   it is drawn, since italic has a meaning. A missing bold is the regular one.
   Made-up bold made letters touch.
 - **Missing letters:** [as above](#5-text), from the user's family first.
+- **Missing "-":** a font that is cut down to its letters may lack it. Words in
+  any font without it, also one of the user's own, are not hyphenated, also not
+  at a soft hyphen, since each added hyphen would show as an empty box, or not
+  at all.
 - **Broken and obscured fonts:** each file must pass the check that own fonts
   pass. If one cannot be read, the page stays in the user's font and the panel
   says "Cannot read the font Book’s fonts." A choice from before is then dropped
