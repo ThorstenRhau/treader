@@ -26,11 +26,64 @@ pub type Lookup = Result<Vec<Entry>, String>;
 /// letters give comes first.
 ///
 /// The word comes from [`Layout::word`](crate::layout::Layout::word), with
-/// straight apostrophes and without soft hyphens.
+/// straight apostrophes and without soft hyphens. Both forms are
+/// [`spelled`] as a dictionary writes its headwords.
 pub fn forms(word: &str) -> Vec<String> {
-    let mut forms = vec![word.to_lowercase(), word.to_owned()];
+    let word = spelled(word);
+    let mut forms = vec![word.to_lowercase(), word];
     forms.dedup();
     forms
+}
+
+/// The accents of the letters of Latin-1 that can stand apart, each with the
+/// letters that take it and what the two are as one letter.
+const ACCENTS: [(char, &str, &str); 7] = [
+    ('\u{300}', "aeiou", "àèìòù"),
+    ('\u{301}', "aeiouy", "áéíóúý"),
+    ('\u{302}', "aeiou", "âêîôû"),
+    ('\u{303}', "ano", "ãñõ"),
+    ('\u{308}', "aeiouy", "äëïöüÿ"),
+    ('\u{30a}', "a", "å"),
+    ('\u{327}', "c", "ç"),
+];
+
+/// A letter and the accent that stands apart after it as one letter.
+fn accented(letter: char, accent: char) -> Option<char> {
+    let (_, letters, accented) = ACCENTS.iter().find(|(known, ..)| *known == accent)?;
+    let at = letters.find(letter.to_ascii_lowercase())?;
+    let small = accented.chars().nth(at)?;
+    match letter.is_ascii_uppercase() {
+        true => small.to_uppercase().next(),
+        false => Some(small),
+    }
+}
+
+/// A word as a dictionary spells it: the letters of a joined letter such as
+/// "ﬁ" (U+FB01) each for itself, and a letter with one of the [`ACCENTS`]
+/// after it as one letter. Some books write "find" and "café" in the other way.
+fn spelled(word: &str) -> String {
+    let mut spelled = String::with_capacity(word.len());
+    for character in word.chars() {
+        let joined = match character {
+            '\u{fb00}' => "ff",
+            '\u{fb01}' => "fi",
+            '\u{fb02}' => "fl",
+            '\u{fb03}' => "ffi",
+            '\u{fb04}' => "ffl",
+            '\u{fb05}' | '\u{fb06}' => "st",
+            _ => "",
+        };
+        let letter = spelled.chars().next_back();
+        match letter.and_then(|letter| accented(letter, character)) {
+            Some(one) => {
+                spelled.pop();
+                spelled.push(one);
+            }
+            None if joined.is_empty() => spelled.push(character),
+            None => spelled.push_str(joined),
+        }
+    }
+    spelled
 }
 
 /// Asks for the [`forms`] of a word.
@@ -313,6 +366,24 @@ mod tests {
         assert_eq!(forms("Weir"), ["weir", "Weir"]);
         assert_eq!(forms("\u{c4}RM"), ["\u{e4}rm", "\u{c4}RM"]);
         assert_eq!(forms(""), [""]);
+    }
+
+    #[test]
+    fn a_word_is_asked_for_as_a_dictionary_spells_it() {
+        // An accent that stands apart from its letter.
+        assert_eq!(forms("cafe\u{301}"), ["caf\u{e9}"]);
+        assert_eq!(forms("A\u{30a}l"), ["\u{e5}l", "\u{c5}l"]);
+        assert_eq!(forms("nai\u{308}ve"), ["na\u{ef}ve"]);
+        let apart = "a\u{300}e\u{302}n\u{303}c\u{327}";
+        assert_eq!(forms(apart), ["\u{e0}\u{ea}\u{f1}\u{e7}"]);
+        // Joined letters as one character.
+        assert_eq!(forms("\u{fb01}nd"), ["find"]);
+        assert_eq!(forms("O\u{fb03}ce"), ["office", "Office"]);
+        let joined = "\u{fb00}\u{fb02}\u{fb04}\u{fb05}\u{fb06}";
+        assert_eq!(forms(joined), ["ffflfflstst"]);
+        // An accent that is not in the list stays where it is.
+        assert_eq!(forms("x\u{301}e\u{304}"), ["x\u{301}e\u{304}"]);
+        assert_eq!(forms("\u{301}"), ["\u{301}"]);
     }
 
     #[test]

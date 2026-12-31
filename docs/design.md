@@ -946,7 +946,13 @@ What was before:
      that differs, and what both give counts. So a word at the start of a
      sentence finds the common word as well as the name: "Rose" finds "rose"
      and "Rose". The page gives the word with straight apostrophes and
-     without soft hyphens.
+     without soft hyphens. Since 2026-12-31 both are asked for as a
+     dictionary spells them: a joined letter such as "ﬁ" (U+FB00 to U+FB06)
+     as its letters, and a letter with an accent that stands apart after it
+     as one letter, as the "e" and U+0301 of "café". That covers the accented
+     letters of Latin-1 (grave, acute, circumflex, tilde, diaeresis, ring and
+     cedilla). Another accent that stands apart stays, and such a word is
+     still not found.
   2. For each of these, the dictionary gives the headword with exactly these
      letters, and the headwords that its list of word forms names: "weir" for
      "weirs", and both "ran" and "run" for "ran", which has an entry of its

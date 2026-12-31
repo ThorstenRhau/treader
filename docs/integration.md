@@ -1161,7 +1161,9 @@ Wiktionary, under CC BY-SA 4.0. Its files were surveyed on the Mac on
   `dictionary::ask`): the word in small letters, by Unicode, and as it stands,
   if that differs. Both go to `StarDict::look_up` together. The word comes from
   `Layout::word`, which has already made the apostrophe U+2019 straight and
-  removed soft hyphens.
+  removed soft hyphens. For both forms, `forms` writes joined letters and
+  letters with an accent that stands apart as a dictionary spells them
+  ([rule 1](design.md#the-dictionary)).
 - Of the headwords that these forms give, each once,
   `StarDict::look_up` returns three. First come the forms' own headwords,
   those that a search in `.idx` gave for one of them, then those that only
