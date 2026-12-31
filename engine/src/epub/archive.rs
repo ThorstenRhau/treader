@@ -45,7 +45,7 @@ impl Archive {
         let directory = read_at(&file, u32_at(&tail, end + 16), u32_at(&tail, end + 12))?;
         Ok(Archive {
             file,
-            entries: parse_directory(&directory),
+            entries: parse_directory(&directory)?,
             hash: hash(&directory),
         })
     }
@@ -120,22 +120,27 @@ fn damaged() -> Error {
     Error::Format("damaged compressed data")
 }
 
-fn parse_directory(directory: &[u8]) -> HashMap<String, Entry> {
+fn parse_directory(directory: &[u8]) -> Result<HashMap<String, Entry>, Error> {
+    let damaged = || Error::Format("damaged zip directory");
     let mut entries = HashMap::new();
     let mut rest = directory;
     while rest.starts_with(b"PK\x01\x02") {
-        let name_end = DIRECTORY_HEADER + u16_at(rest, 28);
-        let name = String::from_utf8_lossy(&rest[DIRECTORY_HEADER..name_end]);
+        let (header, after) = rest
+            .split_at_checked(DIRECTORY_HEADER)
+            .ok_or_else(damaged)?;
+        let name_size = u16_at(header, 28);
+        let name = after.get(..name_size).ok_or_else(damaged)?;
         let entry = Entry {
-            header: u32_at(rest, 42),
-            compressed_size: u32_at(rest, 20),
-            size: u32_at(rest, 24),
-            deflated: u16_at(rest, 10) == 8,
+            header: u32_at(header, 42),
+            compressed_size: u32_at(header, 20),
+            size: u32_at(header, 24),
+            deflated: u16_at(header, 10) == 8,
         };
-        entries.insert(name.into_owned(), entry);
-        rest = &rest[name_end + u16_at(rest, 30) + u16_at(rest, 32)..];
+        entries.insert(String::from_utf8_lossy(name).into_owned(), entry);
+        let end = name_size + u16_at(header, 30) + u16_at(header, 32);
+        rest = after.get(end..).ok_or_else(damaged)?;
     }
-    entries
+    Ok(entries)
 }
 
 fn read_at(file: &File, offset: usize, size: usize) -> Result<Vec<u8>, Error> {
@@ -252,6 +257,34 @@ mod tests {
                 claim(at),
                 Err(Error::Format("a file is too large"))
             ));
+        }
+    }
+
+    #[test]
+    fn reports_a_damaged_directory() {
+        let zip = std::fs::read(&TestEpub::new(&[("a", "a"), ("b", "text")]).path).unwrap();
+        let entry = zip.windows(4).rposition(|w| w == b"PK\x01\x02").unwrap();
+        let end = zip.windows(4).rposition(|w| w == b"PK\x05\x06").unwrap();
+        let assert_damaged = |zip: &[u8]| {
+            let epub = TestEpub::from_bytes(zip);
+            assert!(matches!(
+                Archive::open(&epub.path),
+                Err(Error::Format("damaged zip directory"))
+            ));
+        };
+        // One wrong bit in the length of the name, the extra data or the comment.
+        for at in [28, 30, 32] {
+            let mut zip = zip.clone();
+            zip[entry + at + 1] ^= 0x40;
+            assert_damaged(&zip);
+        }
+        // A directory that ends within the last entry: in its name, or before.
+        let size = u32_at(&zip, end + 12);
+        for missing in [1, 20] {
+            let mut zip = zip.clone();
+            let size = (size - missing) as u32;
+            zip[end + 12..end + 16].copy_from_slice(&size.to_le_bytes());
+            assert_damaged(&zip);
         }
     }
 
