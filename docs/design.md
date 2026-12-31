@@ -496,9 +496,9 @@ What matches:
   They are shown only if the book has no exact match, because they would
   otherwise crowd out the exact ones.
 - The search runs inside the touch that asks for it, and the screen does not
-  change meanwhile. On the Clara that is about 0.2 to 0.3 s for an average book
-  and 3 to 5 s for the slowest one of a real library, both
-  [estimated](measurements.md#search-2026-12-30) **[U]**.
+  change meanwhile. On the Clara a search through the whole book took 0.4 s for
+  a short book and 4.4 s for the one with the most work
+  ([measured](measurements.md#search-on-the-devices)) **[T]**.
 
 The keyboard:
 
@@ -1929,9 +1929,23 @@ Open, and not fixed **[T]** on the Mac
   is checked. This needs the [fonts of the book](#the-fonts-of-a-book), which
   are off unless the user chooses them. The limit on images is also for each
   glyph, not for a page.
-- **A very long word**, of more than about 65,536 letters, makes layout panic.
-  On the Kobo the call that opens a book catches panics. Not every call was
-  checked, and no host was tried **[U]**.
+- **A very long word** makes layout panic from about 65,536 bytes on, which is
+  about 21,850 Chinese letters without a space. Its time grows with the square
+  of its length, fastest if it is full of ligatures. A web address of 300 bytes
+  takes about 1 ms on the Clara, by estimate **[U]**. On the Kobo the calls into
+  the engine catch panics, and on a PocketBook a panic ends the program. No
+  host was tried **[U]**.
+- **Thousands of tables** in a row that each start a page fill the stack when
+  the book is opened again at a late page.
+- **A tiny book** can take over 1 GB: with an entity made of other entities,
+  or with millions of empty elements.
+- **One very long CSS rule or `style` attribute** takes time that grows with the
+  square of its length.
+- **Many copies of a large picture** on one page are each decoded again.
+- **A whole chapter in one table cell** makes each page of it slow. This is
+  sound HTML, but no real book with it is known.
+- **A word wider than the line, with a style of its own for each letter**, runs
+  off the screen. A decorated title could have this.
 - **In debug builds only**, a selector with 100,000 comments fills the stack and
   `font-size: 1e30em` panics.
 

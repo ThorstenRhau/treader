@@ -16,9 +16,11 @@ tReader reads files that you put on your reader. It has no network code, and
 it starts no other program.
 
 A book is input from outside, so a broken or hostile book must not harm the
-reader. Most faults in a book end as an error that tReader shows. tReader
-limits how deep a file may nest, how large a letter may be drawn, and how long
-and how costly a CSS selector may be. These are the known limits:
+reader. Most faults in a book end as an error in the file `last-error.log`. A
+PocketBook also shows it when the book does not open, and on the Kobo such a
+book opens in Kobo's reader. tReader limits how deep a file may nest, how large
+a letter may be drawn, and how long and how costly a CSS selector may be. These
+are the known limits:
 
 - A book made to do so can still make tReader use much memory or time while it
   reads the book's style sheet. See [the risks](docs/design.md#12-risks).

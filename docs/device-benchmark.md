@@ -13,9 +13,10 @@ tested by `scripts/check`.
 ## What the runner is
 
 - `tools/` of commit `3ae0ceb`, the last one before the benchmark's display was
-  removed. Its `bench` shows what it does in messages, and its `prototype`
-  draws them on the Clara's panel, which keeps the Clara
-  [awake](devices.md#sleep-during-a-long-program).
+  removed. That commit is not in this repository but in the owner's private
+  `treader-archive` ([why](index.md)). Its `bench` shows what it does in
+  messages, and its `prototype` draws them on the Clara's panel, which keeps the
+  Clara [awake](devices.md#sleep-during-a-long-program).
 - The patch, which adds:
   - `TREADER_WIDTH` and `TREADER_HEIGHT` for `bench`, the screen in pixels.
     Without them it uses the Clara's.
@@ -32,9 +33,11 @@ tested by `scripts/check`.
 
 ## Build it
 
-In a clone or worktree at the commit to measure, never in the main checkout:
+In a clone or worktree at the commit to measure, never in the main checkout. The
+first line gets the old commit from a clone of `treader-archive`:
 
 ```sh
+git fetch <the clone of treader-archive> 3ae0ceb
 git checkout 3ae0ceb -- tools
 git apply docs/device-benchmark.patch
 scripts/build-arm

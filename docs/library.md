@@ -216,6 +216,11 @@ Fonts, from the same count:
 |    34 | Control characters U+0080 to U+009F | Shows empty boxes                     |
 |    99 | `linear="no"` in the reading order  | Reads it, and treats it like the rest |
 
+simplecss 0.2.2 also cannot read a CSS name with a letter from U+00A0 to U+00ED,
+such as å, ä or é. For a class the engine then ignores the rule, and in an
+unquoted font name it can lose the declarations after it. Found on 2026-12-31.
+How many books have such names is not counted.
+
 The control characters are quotes, dashes and ellipses of Windows-1252 whose
 bytes were kept as characters, 32,411 of them. Repair such a file in Calibre.
 The counts of these two rows are from the engine on 2026-12-28.

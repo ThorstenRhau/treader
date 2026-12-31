@@ -143,6 +143,18 @@ showed. If the Clara crashes at a step, stop there.
 10. Look at `.adds/treader/last-error.log`. It must have no line with today's
     date, and no new line without a date. Its times are in UTC.
 
+### A lost flash, to try
+
+A second touch right after one that asks for a flash may
+[take the flash back](integration.md#waveforms).
+
+1. Set the refresh to every 20th page, open the menu, and close it with a tap on
+   the page. The page must come with a flash.
+2. Open the menu again, and tap the page with two fingers that you lift at the
+   same time. The menu may close and open again. Do this ten times, and note how
+   often no flash came.
+3. Do the same with two quick taps of one finger.
+
 ### Not tried on the Clara yet
 
 Kobo's reader should take over with a broken book and after a crash:

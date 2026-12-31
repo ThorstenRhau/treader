@@ -461,6 +461,11 @@ does not follow the attributes, that hook is the next thing to try. The SDK's
 header has another version of that function than the firmware, so do not call it
 directly **[S]**.
 
+Whether Qt reads the attributes at `update()` or only at the paint is not known
+**[U]**. If only at the paint, a second update before it takes back a flash that
+the engine has already counted. A [trial](trials.md#a-lost-flash-to-try) comes
+before any change to `plugin.cpp`.
+
 Page turns are partial on purpose, although others pair GLR16 with a full
 update. A comment in the header of the drawing tool [FBInk][fbink-mtk] says that
 the software of newer Kobo devices, except the Elipsa 2E, always does, and the
@@ -515,8 +520,12 @@ If the file still names the book at the next opening, Kobo's reader gets it that
 once. It costs a write and a delete for each opening, and nothing at a page
 turn. So a book that crashes tReader at opening does not end Nickel twice in a
 row. The file names only the last book, so opening another one in between
-forgets the first. It does not cover a crash while the engine library itself
-loads, which is the same for every book.
+forgets the first. Unlike `counting` below, the file stays at sleep. If the power
+goes off then, before the pages beside the first one are drawn, Kobo's reader
+gets the book once and the book loses Book's fonts **[T]**, on the Mac. That
+takes a sleep within about a second of the opening, so it is left as it is
+(2026-12-31). It does not cover a crash while the engine library itself loads,
+which is the same for every book.
 
 The file `.adds/treader/last-error.log` keeps the last 20 reasons of failures,
 each with its time in UTC. Lines that the C++ part writes have no time, and it

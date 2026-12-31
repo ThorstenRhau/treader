@@ -75,7 +75,9 @@ screen has one job.
 
 tReader reads EPUB only. On the Kobo, books in Kobo's own format (KEPUB), books
 with copy protection and other formats open in Kobo's reader as before. If an
-EPUB file is broken, tReader says what is wrong with it and does not repair it.
+EPUB file is broken, tReader does not repair it. On a PocketBook it says what is
+wrong when you open the book. On the Kobo, the book opens in Kobo's reader. On
+all three, the reason is in the file `last-error.log` in tReader's folder.
 
 ## Supported readers
 
@@ -301,7 +303,7 @@ Thank you to the people behind [KOReader](https://github.com/koreader/koreader)
 and [Kobalt](https://github.com/nicoverbruggen/kobalt). Both readers gave me
 the inspiration for tReader, and both showed me what a reader on these devices
 can be. The bar at the bottom of the page follows the look of KOReader's, and
-the font sizes count as theirs do. tReader's default font, Amaron, is by the
+the font sizes count as Kobalt's do. tReader's default font, Amaron, is by the
 author of Kobalt, and the way the plugin shows its screen inside Kobo's
 software is adapted from Kobalt.
 

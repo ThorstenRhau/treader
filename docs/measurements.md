@@ -2645,6 +2645,34 @@ builds unless the row says otherwise.
 | A selector with 100,000 comments, debug build                             | stack overflow           |
 | `font-size: 1e30em`, debug build                                          | panic                    |
 
+A review on 2026-12-31 found more, with made-up input in release builds on the
+Mac:
+
+| Case                                                                 | Figure                   |
+| -------------------------------------------------------------------- | ------------------------ |
+| One word of 66,000 bytes of Chinese letters                          | drawing panics           |
+| One word of 80,000 Latin letters                                     | 10 to 13 s               |
+| "official" repeated to 60,000 bytes, one word                        | 24 s                     |
+| 14,000 tables that each start a page, reopened, 8 MiB of stack       | stack overflow           |
+| An entity made of other entities, an EPUB of 1.1 kB                  | 807 MB                   |
+| 63 MB of `<a/>`                                                      | 1.39 GB                  |
+| One CSS rule or `style` attribute of 160 kB                          | 2 to 6 s                 |
+| 300 copies of a large JPEG on one page, each 1 px wide               | 5.5 to 11 s              |
+| A table cell with 1,000 and 3,000 paragraphs, for each page          | 5.7 and 52 to 62 ms      |
+
+The layout of one word in a paragraph of its own, in ms on the Mac, the slowest
+of the three built-in fonts:
+
+| Bytes                               |  100 |  300 | 1,000 | 3,000 |
+| ----------------------------------- | ---: | ---: | ----: | ----: |
+| Plain letters                       | 0.03 | 0.07 |  0.26 |  1.01 |
+| A web address                       | 0.01 | 0.04 |  0.13 |  0.56 |
+| A web address with many ligatures   | 0.05 | 0.39 |  4.06 |  35.5 |
+| "official" repeated                 | 0.12 | 0.80 |  6.77 |  59.8 |
+
+With the factor of 30 for layout, only the last two reach 15 ms on the Clara
+below 1,000 bytes **[U]**.
+
 - simplecss copies all declarations of a rule for each selector of a comma list.
 - Styling costs about 12 ns for each rule, element and level of depth. Halving
   any one of the three halves the time of the third case. With the usual factor
