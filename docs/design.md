@@ -1668,12 +1668,12 @@ with the licence texts of everything in its programs, made by
 
 One Cargo workspace. Parts are added when they have content.
 
-| Part         | Content                                                                                                    |
-| ------------ | ---------------------------------------------------------------------------------------------------------- |
-| `engine`     | Library. [Structure](../AGENTS.md#structure) lists its modules. No Qt, Nickel or InkView types             |
-| `kobo`       | The plugin for Nickel: a small C++ library, and `engine` with a C interface as a second library            |
-| `pocketbook` | A program that loads InkView and calls `engine` itself. It has run on the Q and the Era Lite               |
-| `tools`      | `bench`, for the Mac, and `snapshot`, for the devices                                                      |
+| Part         | Content                                                                                         |
+| ------------ | ----------------------------------------------------------------------------------------------- |
+| `engine`     | Library. [Modules](../engine/CLAUDE.md#modules) lists them. No Qt, Nickel or InkView types      |
+| `kobo`       | The plugin for Nickel: a small C++ library, and `engine` with a C interface as a second library |
+| `pocketbook` | A program that loads InkView and calls `engine` itself. It has run on the Q and the Era Lite    |
+| `tools`      | `bench`, for the Mac, and `snapshot`, for the devices                                           |
 
 As planned on 2026-12-28, `pocketbook` is a Rust program of its own that calls
 `engine::session::Session` directly, with its touch and timer rules in a module
