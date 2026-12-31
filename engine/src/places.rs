@@ -85,7 +85,11 @@ fn lines_to_keep(file: &Path) -> io::Result<String> {
     match fs::read(file) {
         Ok(bytes) => Ok(String::from_utf8_lossy(&bytes).into_owned()),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(String::new()),
-        Err(error) => Err(error),
+        Err(error) => {
+            // The log shows this, and the user has to know which file it is.
+            let name = file.file_name().unwrap_or_default().display();
+            Err(io::Error::new(error.kind(), format!("{name}: {error}")))
+        }
     }
 }
 
@@ -234,7 +238,9 @@ mod tests {
         };
 
         set_mode(0o000);
-        assert!(write(&file.0, book, Place::new(3, 0)).is_err());
+        let error = write(&file.0, book, Place::new(3, 0)).unwrap_err();
+        let name = file.0.file_name().unwrap().to_str().unwrap();
+        assert!(error.to_string().starts_with(&format!("{name}: ")));
         assert!(set_book_fonts(&file.0, book, true).is_err());
         // Nothing to write, so other changed settings are not held up.
         assert!(set_book_fonts(&file.0, book, false).is_ok());
