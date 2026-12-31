@@ -134,6 +134,28 @@ therefore lose the position since the last sleep or lookup.
 *Alternative:* store the finished layout, as CREngine does. That means far
 larger writes for little gain.
 
+### When a file cannot be read
+
+Since 2026-12-31. A missing file counts as empty. After any other error, the
+files `places`, `bookmarks` and `book-fonts` are not replaced, because that
+would lose the lines of all other books. `last-error.log` then names the file.
+Known and accepted after two reviews, while such a file stays unreadable **[S]**:
+
+- No place is saved for any book, and each opens at its start.
+- A long press on a word after a page turn shows no definition, because the
+  place is written first.
+- If `book-fonts` is the file and the user turns **Book's fonts** on, the
+  settings are written again at each page.
+- If `bookmarks` is the file and a changed bookmark waits to be written, the
+  counted pages are not saved either.
+- If `bookmarks` can be read again after the book was opened, the next change of
+  a bookmark replaces that book's older ones, which were not read.
+
+A read error in the book while its pages are counted keeps the count out of the
+cache for that session, except when the book ends too early, which another try
+does not change. A style sheet or the size of a picture that fails to load is
+not noticed, so page starts made without it can get into the cache **[S]**.
+
 ## 3. Position, page numbers, chapters
 
 - **Position** is the spine file plus the number of characters shown before it
