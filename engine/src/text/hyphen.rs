@@ -19,10 +19,12 @@ pub fn language(tag: &str) -> Option<Lang> {
 pub fn points(word: &str, language: Option<Lang>) -> Vec<usize> {
     const SOFT_HYPHEN: char = '\u{ad}';
     if word.contains(SOFT_HYPHEN) {
+        // One before the first letter only says that the word stays whole.
+        let first = word.find(char::is_alphanumeric).unwrap_or(word.len());
         return word
             .match_indices(SOFT_HYPHEN)
             .map(|(at, hyphen)| at + hyphen.len())
-            .filter(|&at| at < word.len())
+            .filter(|&at| at > first && at < word.len())
             .collect();
     }
     let mut points = Vec::new();
@@ -87,6 +89,18 @@ mod tests {
         assert_eq!(
             hyphenate("exten\u{ad}sive\u{ad}", "en"),
             "exten\u{ad}|sive\u{ad}"
+        );
+    }
+
+    /// Nothing but a hyphen would stay on the line.
+    #[test]
+    fn a_soft_hyphen_before_the_word_is_no_place_for_a_hyphen() {
+        for word in ["\u{ad}extensive", "\u{201c}\u{ad}extensive"] {
+            assert_eq!(hyphenate(word, "en"), word);
+        }
+        assert_eq!(
+            hyphenate("\u{ad}exten\u{ad}sive", "en"),
+            "\u{ad}exten\u{ad}|sive"
         );
     }
 }

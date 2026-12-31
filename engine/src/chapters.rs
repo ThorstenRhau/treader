@@ -179,8 +179,8 @@ impl Finder {
         ];
         let mut incomplete = None;
         for (source, mut chapters, count) in sources {
-            chapters.sort_by_key(|chapter| (chapter.place.item, chapter.place.position));
-            chapters.dedup_by_key(|chapter| (chapter.place.item, chapter.place.position));
+            chapters.sort_by_key(|chapter| chapter.place);
+            chapters.dedup_by_key(|chapter| chapter.place);
             if !count.contains(&chapters.len()) {
                 continue;
             }
@@ -319,6 +319,15 @@ mod tests {
         assert_eq!(source, Some(Source::Contents));
         let pictures: Vec<_> = chapters.iter().map(|c| c.place.pictures).collect();
         assert_eq!(pictures, [0, 1]);
+    }
+
+    #[test]
+    fn entries_at_pictures_in_a_row_are_all_chapters() {
+        let toc = [("C", "0#c"), ("A", "0#a"), ("B", "0#b"), ("B too", "0#b")];
+        let map = |id| format!("<div id='{id}'><img src='p'/></div>");
+        let (_, chapters) = found_in(&toc, &[&["a", "b", "c"].map(map).concat()]);
+        let titles: Vec<_> = chapters.iter().map(|c| c.title.as_str()).collect();
+        assert_eq!(titles, ["A", "B", "C"]);
     }
 
     #[test]
