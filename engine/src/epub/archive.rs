@@ -50,6 +50,12 @@ impl Archive {
         })
     }
 
+    /// A folder cannot be read as a file.
+    #[cfg(test)]
+    pub fn lose_file(&mut self) {
+        self.file = File::open("/").unwrap();
+    }
+
     pub fn read(&self, path: &str) -> Result<Vec<u8>, Error> {
         let (entry, data) = self.find(path)?;
         let bytes = read_at(&self.file, data, entry.compressed_size)?;

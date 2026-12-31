@@ -36,6 +36,12 @@ pub struct Book {
 }
 
 impl Book {
+    /// Makes every read fail, as when the drive is gone.
+    #[cfg(test)]
+    pub fn lose_file(&mut self) {
+        self.archive.lose_file();
+    }
+
     pub fn open(path: &Path) -> Result<Self, Error> {
         let archive = Archive::open(path)?;
         let package_path = package_path(&archive)?;

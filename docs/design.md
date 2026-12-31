@@ -165,7 +165,9 @@ larger writes for little gain.
   decided this on 2026-12-28, because the percent and the page number should fit
   together. Until the pages are counted, the share is an estimate: the
   characters up to the end of the page divided by all characters, with the sizes
-  of the files in the zip for those that are not read yet.
+  of the files in the zip for those that are not read yet. It stays below 100
+  while pages with only pictures may follow, or the library would take the book
+  as read.
 - **Page numbers** are exact when background layout ends. Until then there is an
   estimate, from the files laid out so far and their sizes in the zip. Before
   the first of them is a long one, such as at the cover, it can be far off, so

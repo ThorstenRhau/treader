@@ -35,6 +35,8 @@ pub struct Reader {
     older_looks: Looks,
     /// The looks in the book's cache.
     saved_looks: Vec<u64>,
+    /// Whether a file counts as empty that could be read another time.
+    may_work_again: bool,
     /// Another file that is being laid out for the table, and its number.
     background: Option<(usize, Layout)>,
     /// The shares of the book before the pages where chapters start. None until
@@ -159,6 +161,7 @@ impl Reader {
             table: take_table(&mut looks, cache::look(settings, &shaper), files),
             older_looks: looks,
             saved_looks,
+            may_work_again: false,
             background: None,
             marks: None,
             settings,
@@ -445,7 +448,8 @@ impl Reader {
                 Ok(section) => self.background = Some((item, self.layout_of(item, section))),
                 // It has no pages here. On the way there the user gets the
                 // error, so it must not become the background layout.
-                Err(_) => {
+                Err(error) => {
+                    self.may_work_again |= may_work_again(&error);
                     if let Some(finder) = &mut self.finder {
                         finder.add(item, &Section::default());
                     }
@@ -517,11 +521,12 @@ impl Reader {
     }
 
     /// Writes what is known about the book for the next time, if that is
-    /// complete and not in the file yet.
+    /// complete and not in the file yet. Not after a read that may work again,
+    /// or its file would have no pages for good.
     pub fn save_cache(&mut self, file: &Path) -> io::Result<()> {
         let looks = self.known_looks();
         let names: Vec<u64> = looks.iter().map(|(look, _)| *look).collect();
-        if self.finder.is_none() && names != self.saved_looks {
+        if self.finder.is_none() && !self.may_work_again && names != self.saved_looks {
             cache::write(file, self.book.hash(), &self.index, &looks)?;
             self.saved_looks = names;
         }
@@ -750,7 +755,17 @@ impl Reader {
             return (before + page + 1) as f64 / pages as f64;
         }
         let part = self.layout.share_before(page + 1);
-        self.index.share(self.item, part)
+        let share = self.index.share(self.item, part);
+        // Pages with only pictures can follow, which have no share of the text.
+        let is_last = || {
+            let shows_nothing = |file: &Option<Vec<_>>| file.as_ref().is_some_and(Vec::is_empty);
+            let last_start = self.layout.page_with(usize::MAX, 0);
+            last_start <= page && self.table.0[self.item + 1..].iter().all(shows_nothing)
+        };
+        match share < 1.0 || is_last() {
+            true => share,
+            false => 0.999,
+        }
     }
 
     /// Works out the marks, once the pages are counted.
@@ -768,6 +783,12 @@ impl Reader {
             image.page = None;
         }
     }
+}
+
+/// Whether a file of the book may be read another time after this error. A book
+/// that ends too early stays as it is.
+fn may_work_again(error: &Error) -> bool {
+    matches!(error, Error::Io(error) if error.kind() != io::ErrorKind::UnexpectedEof)
 }
 
 /// Adds the families of the book after the others, if the settings ask for
@@ -903,6 +924,75 @@ mod tests {
             share: page as f64 / pages as f64,
         });
         assert_eq!(pages.map(|status| status.percent()), [2, 29, 99, 100]);
+    }
+
+    /// The library would count the book as read.
+    #[test]
+    fn an_estimate_has_100_percent_only_on_the_last_page() {
+        let paragraph = "<p>The river ran slowly past the old mill in the summer.</p>".repeat(20);
+        let picture = "<div style='page-break-before: always'><img src='p'/></div>";
+        let file = |body: &str| format!("<html><body>{body}</body></html>");
+        let books = [
+            vec![file(&paragraph), file("<img src='p'/>")],
+            vec![file(&format!("{paragraph}{picture}"))],
+            vec![file(&paragraph)],
+        ];
+        for files in books {
+            let files: Vec<&str> = files.iter().map(String::as_str).collect();
+            let epub = TestEpub::files(&files);
+            let mut reader = Reader::open(&epub.path, START, settings()).unwrap();
+            while reader.step() {}
+            // Now the lengths are known, but not the pages.
+            reader.change(Settings {
+                size: 40,
+                ..settings()
+            });
+            let mut percents = vec![reader.status().percent()];
+            loop {
+                while reader.turn(Turn::Next) {
+                    percents.push(reader.status().percent());
+                }
+                let next = Place::new(reader.item + 1, 0);
+                if reader.go_to(next).is_err() {
+                    break;
+                }
+                percents.push(reader.status().percent());
+            }
+            assert!(!reader.is_counted());
+            assert_eq!(percents.pop(), Some(100));
+            assert!(percents.iter().all(|&percent| percent < 100));
+        }
+    }
+
+    #[test]
+    fn a_count_with_a_read_that_may_work_again_is_not_kept() {
+        let text = "<html><body><p>The river ran slowly.</p></body></html>";
+        let epub = TestEpub::files(&[text, text]);
+        let cache = epub.path.with_extension("cache");
+        let _ = std::fs::remove_file(&cache);
+        let open = |path: &Path| {
+            Reader::open_with(path, None, settings(), built_in(), Some(&cache)).unwrap()
+        };
+        let mut reader = open(&epub.path);
+        reader.book.lose_file();
+        while reader.step() {}
+        reader.save_cache(&cache).unwrap();
+        assert!(!cache.exists());
+
+        // The last file claims data after the end of the book, which stays so.
+        let mut bytes = std::fs::read(&epub.path).unwrap();
+        let path = Book::open(&epub.path).unwrap().spine[1].path.clone();
+        let name = bytes
+            .windows(path.len())
+            .rposition(|w| w == path.as_bytes());
+        let sizes = name.unwrap() - 46 + 20;
+        bytes[sizes..sizes + 4].copy_from_slice(&900_000_u32.to_le_bytes());
+        let damaged = TestEpub::from_bytes(&bytes);
+        let mut reader = open(&damaged.path);
+        while reader.step() {}
+        reader.save_cache(&cache).unwrap();
+        assert!(open(&damaged.path).is_counted());
+        std::fs::remove_file(&cache).unwrap();
     }
 
     #[test]
