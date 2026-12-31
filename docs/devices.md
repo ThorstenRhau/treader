@@ -104,6 +104,11 @@ install that day showed in [what the user then saw](#treader-on-the-clara).
   and the drive was ejected **[T]**. `broken.epub` was not copied. The drive had
   no `last-error.log` before that. The user found that `v0.3.1` works. The drive
   was not read afterwards.
+- Later on 2026-12-31 the package of the tag `v0.3.2` was copied, with matching
+  bytes, and the drive was ejected **[T]**. `broken.epub` was not copied. The
+  drive had no `last-error.log` and no `._KoboRoot.tgz`. The user found that
+  the Clara restarted, that the Layout tab shows `v0.3.2` and that a book opens
+  at its place. The drive was not read afterwards.
 - After a clean-up of the drive on 2026-12-28, `.adds/treader`
   held exactly `enabled`, `places`, `settings.txt`, `bookmarks`, `book-fonts`
   and the folder `cache`, and `last-error.log` comes only after an error. The
