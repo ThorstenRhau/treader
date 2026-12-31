@@ -67,7 +67,8 @@ impl PageTable {
     }
 
     /// The number of the page of the whole book with a place, counted from 1.
-    /// The table must be complete.
+    /// The table must be complete. A file that shows nothing has the page after
+    /// it, also at the end of the book, where there is none.
     pub fn page_of(&self, item: usize, position: usize, pictures: usize) -> usize {
         let starts = self.0[item].as_deref().unwrap_or_default();
         self.pages_before(item) + page_with(starts, position, pictures) + 1

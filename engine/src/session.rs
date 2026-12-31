@@ -402,10 +402,14 @@ impl Session {
 
     /// The number of the last chapter that starts on the page or before it, when
     /// it is known. On the page that was chosen in the contents it is the
-    /// chosen one, also if others start there.
+    /// chosen one, also if others start there, unless another look has moved it
+    /// to the next page.
     pub fn current_chapter(&self) -> Option<usize> {
         let place = self.reader.place();
-        let chosen = self.chosen.filter(|(at, _)| *at == place);
+        let is_here = |chapter: usize| self.reader.shows(self.chapters()[chapter].place);
+        let chosen = self
+            .chosen
+            .filter(|&(at, chapter)| at == place && is_here(chapter));
         chosen
             .map(|(_, chapter)| chapter)
             .or_else(|| self.reader.current_chapter())

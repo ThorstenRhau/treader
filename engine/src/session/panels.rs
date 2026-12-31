@@ -279,9 +279,16 @@ impl Session {
         self.show(Panel::Fonts(list, names))
     }
 
+    /// The page number of a chapter in the contents. One in a last file that
+    /// shows nothing has the last page.
+    fn listed_page(&self, chapter: &Chapter) -> Option<usize> {
+        let page = self.page_of(chapter.place)?;
+        Some(page.min(self.status().pages))
+    }
+
     /// Shows a screen of the list of chapters.
     fn show_contents(&mut self, screen: usize) -> Answer {
-        let page_of = |chapter: &Chapter| self.page_of(chapter.place);
+        let page_of = |chapter: &Chapter| self.listed_page(chapter);
         let current = self.current_chapter();
         let list = List::contents(self.chapters(), screen, current, page_of);
         self.show(Panel::Contents(list))
@@ -952,6 +959,43 @@ mod tests {
         session.tap_at((500, 150));
         let chosen = chapter_in_menu(&mut session);
         assert_eq!(chosen, ("Chapter 0".into(), Some(0)));
+    }
+
+    #[test]
+    fn a_chosen_chapter_that_moved_to_the_next_page_is_not_on_this_one() {
+        let test = Test::new(&[&chapters(&[1, 2, 40])]);
+        let mut session = open(&test);
+        session.work(&mut || false);
+        session.tap_at(OUTSIDE);
+        session.tap_at(CONTENTS);
+        session.tap_at((500, 150 + 2 * 88));
+        assert_eq!(chapter_in_menu(&mut session).0, "Chapter 2");
+        let third = session.chapters()[2].place;
+        let mut settings = session.reader.settings();
+        while session.reader.page_of(third) == Some(1) {
+            settings.size += 2;
+            session.change(settings, None);
+            session.work(&mut || false);
+        }
+        while session.swipe(PREVIOUS) != Answer::Nothing {}
+        assert_eq!(session.status().page, 1);
+        assert_eq!(chapter_in_menu(&mut session).0, "Chapter 1");
+    }
+
+    #[test]
+    fn a_chapter_in_a_last_file_that_shows_nothing_has_the_last_page() {
+        let nav = "<html xmlns:epub='http://www.idpf.org/2007/ops'><nav epub:type='toc'><ol>
+            <li><a href='0'>One</a></li><li><a href='1'>End</a></li></ol></nav></html>";
+        let test = Test::of(TestEpub::guided(&[&text(40), "<html/>"], "", nav));
+        let mut session = open(&test);
+        session.work(&mut || false);
+        let pages = session.status().pages;
+        assert!(pages > 2);
+        let listed = session.chapters().iter().map(|c| session.listed_page(c));
+        assert_eq!(listed.collect::<Vec<_>>(), [Some(1), Some(pages)]);
+        // The last page still belongs to the chapter before it.
+        let left = Some(pages - 1);
+        assert_eq!(chapter_in_menu(&mut session), ("One".into(), left));
     }
 
     #[test]
