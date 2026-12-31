@@ -266,13 +266,19 @@ fn picture_size(mut read_start: impl FnMut(usize) -> Option<Vec<u8>>) -> Option<
     None
 }
 
-/// The text of the linked and embedded style sheets in document order.
+/// The text of the linked and embedded style sheets in document order, without
+/// those whose `media` is `print`.
 fn style_sheets(
     document: &Document,
     path: &str,
     load_sheet: impl Fn(&str) -> Option<String>,
 ) -> Vec<String> {
+    let for_print = |node: &Node| {
+        let media = node.attribute("media").unwrap_or_default();
+        media.trim().eq_ignore_ascii_case("print")
+    };
     let sheet = |node: Node| match node.tag_name().name() {
+        "style" | "link" if for_print(&node) => None,
         "style" => node.text().map(str::to_owned),
         "link" => {
             let is_sheet = node.attribute("rel")?.eq_ignore_ascii_case("stylesheet");
@@ -1959,6 +1965,18 @@ mod tests {
         let book = Book::open(&epub.path).unwrap();
         let section = Section::read(&book, &book.spine[0].path).unwrap();
         assert_eq!(section.blocks[0].align, Align::Right);
+        assert_eq!(section.blocks[0].indent.base, 2.0);
+    }
+
+    #[test]
+    fn leaves_out_a_style_sheet_for_print() {
+        let head = r#"<link rel="stylesheet" media="print" href="print.css"/>
+            <style media="all">p { text-indent: 2em }</style>
+            <style media=" Print ">p { text-indent: 3em }</style>"#;
+        let page = format!("<html><head>{head}</head><body><p>One</p></body></html>");
+        let load_sheet = |_: &str| Some("p { text-align: right }".to_owned());
+        let section = Section::parse(&page, "one.xhtml", &[], load_sheet).unwrap();
+        assert_eq!(section.blocks[0].align, Align::Left);
         assert_eq!(section.blocks[0].indent.base, 2.0);
     }
 

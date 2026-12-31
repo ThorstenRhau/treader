@@ -1060,7 +1060,8 @@ There is one CSS cascade: type, class, id, descendant, child, adjacent sibling
 are skipped.
 Those for `screen` are skipped too: in the library, the only pages they would
 change are changed by margins on the body, which would make pictures smaller
-and not the text.
+and not the text. A whole style sheet is skipped if its `<link>` or `<style>`
+element has `media="print"`, since 2026-12-31. With another `media` it applies.
 
 A book can come from anywhere, so two limits keep a rule from filling the stack
 or freezing the device. Since 2026-12-30:
