@@ -100,6 +100,10 @@ install that day showed in [what the user then saw](#treader-on-the-clara).
   matching bytes, `.kobo/._KoboRoot.tgz` was deleted and the drive was ejected
   **[T]**. `broken.epub` was not copied either time. What the user saw of
   `v0.3.0` itself was not reported.
+- On 2026-12-31 the package of the tag `v0.3.1` was copied, with matching bytes,
+  and the drive was ejected **[T]**. `broken.epub` was not copied. The drive had
+  no `last-error.log` before that. The user found that `v0.3.1` works. The drive
+  was not read afterwards.
 - After a clean-up of the drive on 2026-12-28, `.adds/treader`
   held exactly `enabled`, `places`, `settings.txt`, `bookmarks`, `book-fonts`
   and the folder `cache`, and `last-error.log` comes only after an error. The
@@ -306,7 +310,16 @@ and `snapshot` were deleted from `system/treader` on both. `broken.epub` was
 not copied and `treader-setup` was not run, because tReader was already the
 first program for EPUB. What the user saw of `v0.3.0` itself was not reported.
 
-Each of these copies with `cp -X` left a `._` file beside each of the three
+On 2026-12-31 a build of the commit that became `v0.3.1` was tried on the Q, and
+the user found that all of it works. Afterwards `last-error.log` had no new
+line, the bookmarks and settings were the same, and both side files of the
+dictionary and the page counts of the opened books were in the new format
+**[T]**. Then the program of the tag was copied to both readers, with matching
+bytes. The launchers were already those of the tag, and `broken.epub` was not
+copied. The user found that `v0.3.1` works on both. Their drives were not read
+after that.
+
+Each copy of 2026-12-30 with `cp -X` left a `._` file beside each of the three
 files, on both readers **[T]**. `treader-setup` and the commands of the
 package's guide remove them. After a copy by hand, delete
 `applications/._treader.app`, `system/bin/._treader.app` and
