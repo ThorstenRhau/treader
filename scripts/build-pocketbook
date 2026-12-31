@@ -78,7 +78,7 @@ reader_package() {
   # Run on the computer, with the drive connected.
   cp -X pocketbook/package/treader-setup "$out/$folder/"
   readme pocketbook/package/README-treader.md "$folder" "$device" "$volume" "$firmware"
-  scripts/licenses "$out/$folder/LICENSES.txt"
+  cp -X "$work/LICENSES.txt" "$out/$folder/"
 }
 
 era_lite=target/arm-unknown-linux-gnueabi/release
@@ -89,6 +89,10 @@ if [[ -x $readelf ]]; then
 else
   echo "No build kit at $readelf: the programs were not checked." >&2
 fi
+# Before the first package, because it can fail, and no package may lack it.
+work=$(mktemp -d)
+trap 'rm -r "$work"' EXIT
+scripts/licenses "$work/LICENSES.txt"
 # The last number is `BUILT_FOR` of pocketbook/src/firmware.rs for that build.
 reader_package era-lite "$era_lite" "PocketBook Era Lite" PB710 6
 reader_package q "$q" "PocketBook Q" PB5084 7
