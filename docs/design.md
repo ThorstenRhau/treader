@@ -483,10 +483,11 @@ that it works as expected **[T]**. It is not tried on a PocketBook **[U]**.
 What matches:
 
 - The typed words and the text of the book are compared without case, without
-  marks on Latin letters (å and ä are a, ø is o) and without apostrophes, so
-  "dont" finds "don't". The apostrophes are the straight one, both curly single
-  quotes (U+2018 and U+2019) and U+02BC. Soft hyphens and characters without a
-  width (U+200B, U+200C, U+200D and U+2060) are passed over too. Any run of
+  marks on the Latin letters of most European languages and of pinyin (å and ä
+  are a, ø is o), but not of Vietnamese, and without apostrophes, so "dont"
+  finds "don't". The apostrophes are the straight one, both curly single quotes
+  (U+2018 and U+2019) and U+02BC. Soft hyphens and characters without a width
+  (U+200B, U+200C, U+200D and U+2060) are passed over too. Any run of
   spaces, punctuation and dashes counts as one space, so "well known" finds
   "well-known", and a phrase is found across a line break or a comma.
 - A match can be a part of a word: "art" finds "party". It lies within one

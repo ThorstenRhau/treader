@@ -41,6 +41,8 @@ impl Session {
         let settings = self.reader.settings();
         match keyboard::hit(&settings, at) {
             Some(Key::Search) => {
+                // The search reads every file, also one that may end the program.
+                let _ = self.write_place();
                 if let Some(found) = keyboard.words().and_then(|words| self.reader.search(words)) {
                     self.results = Results {
                         found,
@@ -484,6 +486,18 @@ mod tests {
             assert_eq!(session.swipe(swipe), Answer::Flash);
             assert!(session.panel.is_none() && session.place() == place);
         }
+    }
+
+    /// It reads every file of the book, also one that ends the program.
+    #[test]
+    fn the_place_is_written_before_a_search() {
+        let test = Test::new(&[&file(15)]);
+        let mut session = open(&test);
+        session.swipe(NEXT);
+        let place = session.place();
+        open_menu_and_search(&mut session);
+        search_for(&mut session, "zzzz");
+        assert_eq!(open(&test).place(), place);
     }
 
     #[test]
