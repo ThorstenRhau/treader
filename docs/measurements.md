@@ -2691,3 +2691,194 @@ below 1,000 bytes **[U]**.
   the page **[T]**.
 - In the release build for the Clara's target, simplecss's tokenizer has a loop
   where the debug build calls itself for comments **[S]**, read in the assembly.
+
+## Speed and size on the Mac since v0.3.0, 2026-12-31
+
+Commit `26a2231` against the tag `v0.3.0`, the first public release, on the Mac
+in release builds. `26a2231` is the tag `v0.3.3` and one commit of documents.
+These are Mac numbers. Nothing of this comparison is measured on a device, and
+of the programs for the devices only the sizes are compared.
+
+Nothing changed that matters: no time by more than 2 percent, no peak memory by
+more than 0.2 MB, and no program for a device by more than 6 kB.
+
+Each commit was built in its own folder, from `git archive`. The two ran in
+turns, `v0.3.0` first in the odd rounds and `26a2231` first in the even ones.
+The books are those of [the baseline](#the-books-of-the-baseline), the long
+chapter is the book of `scripts/long-chapter`, and the fonts folder holds the
+user's font. The one-minute load, read before each run of `bench`, fell from
+3.9 to 1.5 during the 20 runs.
+
+Times are in ms, as medians of 10 runs of `bench` with the smallest and largest
+median.
+
+| Measure                                      |       `v0.3.0`, and range |      `26a2231`, and range |              Change |
+| -------------------------------------------- | ------------------------: | ------------------------: | ------------------: |
+| First page ready, short book                 |       4.80 (4.76 to 4.89) |       4.79 (4.77 to 4.82) |               -0.1% |
+| The same with a cache                        |       2.12 (2.07 to 2.14) |       2.10 (2.09 to 2.23) |               -0.7% |
+| First page ready, long book                  |       3.71 (3.70 to 3.77) |       3.72 (3.70 to 3.75) |               +0.1% |
+| Draw the next page                           |       0.09 (0.09 to 0.09) |       0.09 (0.09 to 0.09) |                none |
+| Draw the first page, a cover, short book     |       8.41 (8.27 to 8.44) |       8.38 (8.27 to 8.49) |               -0.3% |
+| New font size, short book                    |       0.68 (0.67 to 0.70) |       0.69 (0.68 to 0.70) | at the 0.01 ms step |
+| New font size, long chapter                  |       4.26 (4.18 to 4.28) |       4.29 (4.25 to 4.32) |               +0.7% |
+| Lay out the long chapter                     |    20.05 (19.60 to 20.26) |    20.25 (19.81 to 20.42) |               +0.9% |
+| Short book, processor time                   |    42.80 (42.12 to 43.13) |    43.07 (42.53 to 43.31) |               +0.6% |
+| Long book, processor time                    | 184.16 (180.79 to 185.22) | 184.84 (183.79 to 186.60) |               +0.4% |
+| Background work, the book with the most work | 318.13 (315.31 to 346.54) | 317.57 (315.18 to 320.92) |               -0.2% |
+| The slowest first opening, book D            |    67.39 (66.35 to 67.92) |    67.50 (66.49 to 68.47) |               +0.2% |
+| The slowest picture inside a book, book L    |    66.94 (65.46 to 67.45) |    67.04 (66.01 to 67.78) |               +0.1% |
+| Write and sync a guard file                  |       4.44 (3.92 to 4.95) |       4.06 (3.94 to 4.95) |    inside its range |
+
+- The other nine first openings and the rows with the user's own font are
+  within 1 percent. Finding, reading and hashing the font's files went from
+  0.27 to 0.28 ms, one step of its last digit.
+- The `bench` of `v0.3.0` ends each of its rows for the peak memory with "not
+  on this system" on the Mac. `26a2231` has no such rows. What the other rows
+  time is the same code in both.
+
+### Drawing since v0.3.0
+
+The `draw` example, medians of 3 runs of 20, `v0.3.0` to `26a2231`, in ms.
+Pages are given as book, spine item and page.
+
+| Page              |     Warm cache |      Next page |    Empty cache |
+| ----------------- | -------------: | -------------: | -------------: |
+| A 10 3            | 0.055 to 0.055 | 0.287 to 0.291 | 0.720 to 0.731 |
+| A 20 3            | 0.070 to 0.070 | 0.246 to 0.246 | 0.786 to 0.795 |
+| B 60 3            | 0.073 to 0.073 | 0.153 to 0.156 | 0.446 to 0.452 |
+| B 200 3           | 0.074 to 0.074 | 0.130 to 0.131 | 0.455 to 0.464 |
+| long chapter 0 10 | 0.070 to 0.070 | 0.089 to 0.090 | 0.473 to 0.479 |
+
+A page with an empty glyph cache is 1.2 to 2.0 percent slower on all five
+pages, 0.006 to 0.011 ms. On two of the five, the slowest run of `v0.3.0` is
+faster than the fastest of `26a2231`. The cause was not looked for.
+
+### Peak memory since v0.3.0
+
+Under `/usr/bin/time -l`, medians of 3 runs, `v0.3.0` to `26a2231`, in MB of
+1,000,000 bytes. `bench memory` starts at the start of the book, turns 50 pages
+and changes the size. `bench open` opens a book for the first time and draws
+its page.
+
+| Run                          | Maximum resident set |    Footprint |
+| ---------------------------- | -------------------: | -----------: |
+| `bench memory`, short book   |         15.8 to 15.7 | 12.3 to 12.2 |
+| `bench memory`, long book    |         15.9 to 16.1 | 12.8 to 13.0 |
+| `bench memory`, long chapter |         13.9 to 14.0 | 11.2 to 11.4 |
+| `bench open`, book D         |         55.7 to 55.8 | 53.7 to 53.8 |
+| `bench open`, book E         |         44.4 to 44.4 | 42.4 to 42.5 |
+| `bench open`, book H         |         16.2 to 16.4 | 14.4 to 14.5 |
+| `bench open`, book I         |         10.9 to 10.8 |   8.9 to 8.8 |
+| `bench open`, book L         |         25.6 to 25.4 | 22.7 to 22.5 |
+
+- `/usr/bin/time -l` also counts the instructions of a run. For `bench memory`
+  they differ by less than 0.1 percent between runs of the same program, far
+  less than the times do, and `26a2231` takes 0.2 to 0.6 percent more of them:
+  565.9 to 566.9 million for the short book, 567.8 to 569.5 for the long book
+  and 360.5 to 362.4 for the long chapter. For `bench open` they differ by up
+  to 0.3 percent between runs, and by no more between the two commits.
+- The peak memory with the background work was not compared. Only `v0.3.0` has
+  a command for it, which fails on the Mac.
+
+### Search and the dictionary since v0.3.0
+
+The `search` example, medians of 3 runs of 21 searches, `v0.3.0` to `26a2231`,
+in ms, with exact and similar matching.
+
+| Book             | A word that is nowhere | "the", which stops at 100 |
+| ---------------- | ---------------------: | ------------------------: |
+| The long chapter |           3.36 to 3.35 |              2.43 to 2.32 |
+| A                |         13.20 to 13.28 |              1.37 to 1.40 |
+| B                |         52.20 to 51.99 |              0.89 to 0.80 |
+| C                |       151.41 to 152.14 |              2.24 to 2.21 |
+
+The dictionary, as in [The dictionary on the Mac](#the-dictionary-on-the-mac-2026-12-29):
+the same dictionary and the same 19 words, with a program that was not kept, 3
+runs of each commit on a new copy.
+
+- **The first lookup, which writes both side files:** 123.6 ms in both, with
+  122.5 to 148.0 ms at `v0.3.0` and 122.4 to 137.1 ms at `26a2231`.
+- **The first lookup of a process when the side files are there:** 0.49 ms
+  (0.49 to 0.51) at `v0.3.0` and 0.51 ms (0.50 to 0.53) at `26a2231`.
+- **A lookup after that:** 0.31 to 0.33 ms as the median of the 19 words in a
+  warm pass, in both.
+- **The side files:** 4 bytes more each, 3,260,268 and 6,093,804 bytes.
+
+### The library since v0.3.0
+
+`layout` and `library` on a write-protected copy of the library, two runs of
+each commit under `/usr/bin/time -l`.
+
+| Measure                        |          `v0.3.0` |         `26a2231` |
+| ------------------------------ | ----------------: | ----------------: |
+| `layout`, time in total        | 104.6 and 104.3 s | 103.0 and 103.0 s |
+| `layout`, instructions         |   2,360.9 billion |   2,357.8 billion |
+| `layout`, footprint            |  54.9 and 53.9 MB |  55.2 and 54.3 MB |
+| `layout`, maximum resident set |  71.3 and 74.3 MB |  75.6 and 72.9 MB |
+| `library`, time in total       |   28.8 and 27.2 s |   27.1 and 27.2 s |
+| `library`, footprint           |  54.5 and 49.6 MB |  50.5 and 54.6 MB |
+
+- `layout` counts the same characters, pages, lines and hyphens at both, those
+  of the column "After" in
+  [The units and breaks of CSS](#the-units-and-breaks-of-css-2026-12-29).
+- `library` finds 0.3 percent more chapters at `26a2231`. Its times do not
+  strictly compare: at `v0.3.0` it also counted the CSS of each book.
+
+### The packages since v0.3.0
+
+In bytes, from the packages of the releases `v0.3.0` and `v0.3.3` on GitHub.
+
+| File                                    |  `v0.3.0` |  `v0.3.3` |
+| --------------------------------------- | --------: | --------: |
+| `libtreader_engine.so` for the Clara BW | 9,503,980 | 9,509,276 |
+| `libtreader.so` for the Clara BW        |    40,636 |    40,652 |
+| `KoboRoot.tgz`                          | 4,949,108 | 4,951,690 |
+| `treader` for the Era Lite              | 9,719,096 | 9,721,664 |
+| `treader` for the Q                     | 9,597,640 | 9,600,016 |
+| The package for the Clara BW            | 9,966,945 | 9,975,308 |
+| The package for the Era Lite            | 5,129,145 | 5,127,390 |
+| The package for the Q                   | 5,064,336 | 5,062,519 |
+
+`Cargo.lock` names the same crates at both. simplecss is no longer from
+crates.io but from `vendor/simplecss/`.
+
+### The commands since v0.3.0
+
+`BOOKS` is a folder outside both builds with the twelve books as `book-a.epub`
+to `book-l.epub`, without write permission, the book of `scripts/long-chapter`
+as `long-chapter.epub`, the folder `fonts` with the files of the user's font,
+and `books.txt`. That file is
+[the list of the device benchmark](device-benchmark.md#the-books) with these
+paths.
+
+```sh
+export PATH="$(brew --prefix rustup)/bin:$PATH"
+cargo build --release --locked -p engine --examples
+cargo build --release --locked -p tools --bin bench
+
+# At both, 10 times, in turns.
+target/release/bench "$BOOKS"/{books.txt,long-chapter.epub,fonts} results.log
+
+# At both, 3 times, in turns.
+for page in "book-a 10 3" "book-a 20 3" "book-b 60 3" "book-b 200 3" \
+  "long-chapter 0 10"; do
+  read -r book item number <<<"$page"
+  target/release/examples/draw "$BOOKS/$book.epub" "$item" "$number"
+done
+for book in book-a book-b long-chapter; do
+  /usr/bin/time -l target/release/bench memory "$BOOKS/$book.epub" 0 0
+done
+for place in "book-d 0" "book-e 0" "book-h 0" "book-i 0" "book-l 3"; do
+  read -r book item <<<"$place"
+  /usr/bin/time -l target/release/bench open "$BOOKS/$book.epub" "$item" 0
+done
+for book in long-chapter book-a book-b book-c; do
+  for words in qzxvk the; do
+    target/release/examples/search "$BOOKS/$book.epub" "$words"
+  done
+done
+
+# At both, twice, in turns. LIBRARY is a write-protected copy.
+TREADER_LIBRARY="$LIBRARY" /usr/bin/time -l target/release/examples/library
+TREADER_LIBRARY="$LIBRARY" /usr/bin/time -l target/release/examples/layout
+```
