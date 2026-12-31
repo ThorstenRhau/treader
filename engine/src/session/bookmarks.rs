@@ -164,6 +164,18 @@ mod tests {
     }
 
     #[test]
+    fn a_bookmark_after_a_jump_is_at_the_start_of_its_page() {
+        let test = Test::new(&[&text(200)]);
+        let mut session = open(&test);
+        let target = Place::new(0, 1000);
+        session.go_to(target);
+        let start = session.reader.place();
+        assert!(start < target, "it is inside of a page");
+        assert_eq!(tap(&mut session, CORNER), Answer::Page);
+        assert_eq!(places(&session), [start]);
+    }
+
+    #[test]
     fn a_bookmark_is_no_turn_of_a_page() {
         let test = Test::new(&[&text(200)]);
         let mut session = open(&test);

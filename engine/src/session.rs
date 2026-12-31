@@ -584,9 +584,11 @@ fn gesture(from: (i32, i32), to: (i32, i32)) -> Gesture {
 
 #[cfg(test)]
 mod tests {
+    use std::panic::{AssertUnwindSafe, catch_unwind};
     use std::time::Duration;
 
     use super::*;
+    use crate::settings::Margins;
     use crate::test_epub::TestEpub;
     use crate::text::built_in;
 
@@ -1244,6 +1246,16 @@ mod tests {
     }
 
     #[test]
+    fn a_change_of_size_does_not_jump_to_a_place_in_a_file_that_is_gone() {
+        let test = Test::new(&[&text(30)]);
+        let book = test.epub.path.to_str().unwrap();
+        places::write(&test.places, book, Place::new(9, 500)).unwrap();
+        let mut session = test.open().unwrap();
+        session.change(resized(&session, 48), None);
+        assert_eq!(session.reader.place(), Place::new(0, 0));
+    }
+
+    #[test]
     fn a_place_that_cannot_be_written_keeps_nothing_else_from_the_save() {
         let test = Test::new(&[&text(60)]);
         let mut session = test.open().unwrap();
@@ -1581,6 +1593,47 @@ mod tests {
         session.page();
         session.save().unwrap();
         assert!(!test.choices().exists());
+    }
+
+    #[test]
+    fn a_look_that_crashes_the_drawing_is_not_kept() {
+        let test = Test::new(&[&text(9)]);
+        let mut session = test.open().unwrap();
+        test.keep_choices(&mut session);
+        // The text can be laid out in this look, but the progress box does not
+        // fit above the bottom margin, so that drawing it panics. That needs
+        // the overflow checks of a test build.
+        let settings = Settings {
+            margins: Margins {
+                top: 0,
+                right: 24,
+                bottom: 290,
+                left: 24,
+            },
+            strip: 1,
+            ..session.reader.settings()
+        };
+        session.change(settings, None);
+        let drawing = catch_unwind(AssertUnwindSafe(|| session.page().len()));
+        assert!(drawing.is_err(), "the look has to crash the drawing");
+        assert!(!test.choices().exists());
+    }
+
+    #[test]
+    fn a_choice_of_the_font_already_shown_is_kept() {
+        let test = Test::new(&[&text(9)]);
+        // Shown in another family than the one that the file has.
+        let mut session = test.open_in(1).unwrap();
+        test.keep_choices(&mut session);
+        let shown = session.font().to_owned();
+        assert_ne!(shown, "Amaron");
+        assert!(session.choose_font(&shown));
+        session.save().unwrap();
+        let written = std::fs::read_to_string(test.choices()).unwrap_or_default();
+        assert!(
+            written.starts_with(&format!("font = {shown}\n")),
+            "{written:?}"
+        );
     }
 
     #[test]

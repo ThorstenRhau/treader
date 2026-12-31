@@ -193,9 +193,9 @@ impl Session {
             Some(list::Choice::Row(number)) => {
                 let place = self.chapters()[number].place;
                 let answer = self.go_to(place);
-                // Not after a jump to a damaged file.
-                let here = self.reader.place();
-                self.chosen = (here.item == place.item).then_some((here, number));
+                // After a jump to a damaged file the page is in another file
+                // than the chapter, and `current_chapter` passes over it.
+                self.chosen = Some((self.reader.place(), number));
                 answer
             }
             Some(list::Choice::Screen(screen)) => self.show_contents(screen),

@@ -359,8 +359,10 @@ fn buttons(list: &List, settings: &Settings) -> Vec<Button<Choice>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::draw::{GrayImage, Painter};
     use crate::reader::Place;
     use crate::search::{MOST, Match};
+    use crate::text::{Shaper, amaron};
 
     fn chapters(levels: &[u8]) -> Vec<Chapter> {
         let chapter = |(item, &level): (usize, &u8)| Chapter {
@@ -405,6 +407,28 @@ mod tests {
         };
         assert_eq!(levels(&[1, 2, 7, 1]), [0, 1, 6, 0]);
         assert_eq!(levels(&[2, 0]), [2, 0]);
+    }
+
+    #[test]
+    fn very_deep_contents_are_indented_no_farther_than_the_fourth_level() {
+        let drawn = |level| {
+            let settings = narrow();
+            let mut image = GrayImage::new(settings.screen);
+            draw(
+                &screen(&chapters(&[0, level]), 0),
+                &mut Canvas {
+                    image: &mut image,
+                    painter: &mut Painter::default(),
+                    shaper: &mut Shaper::new(vec![amaron()], "en"),
+                    settings,
+                },
+            );
+            image.pixels
+        };
+        let fourth = drawn(DEEPEST);
+        assert_ne!(drawn(DEEPEST - 1), fourth);
+        // Indented by its level, the title would start right of the screen.
+        assert_eq!(drawn(u8::MAX), fourth);
     }
 
     #[test]

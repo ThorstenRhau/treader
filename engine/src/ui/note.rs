@@ -120,6 +120,18 @@ mod tests {
     }
 
     #[test]
+    fn the_text_of_a_cut_note_ends_above_its_button() {
+        let book = Settings::default();
+        // Ink down to the last row of the page that the note has.
+        let mut image = GrayImage::new(settings(&book, true).screen);
+        image.pixels.fill(0);
+        let note = Note::new(image, true);
+        let end = top(&note, &book) + note.image.height as u16;
+        let button = buttons(&note, &book)[0].area.y;
+        assert!(end <= button, "text ends at {end}, button at {button}");
+    }
+
+    #[test]
     fn a_touch_on_a_narrow_screen_finds_the_button_where_it_is() {
         // The first column is from 24 to 260.
         let mut book = Settings::default();

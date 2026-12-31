@@ -1106,6 +1106,32 @@ mod tests {
     }
 
     #[test]
+    fn a_page_inside_a_table_keeps_the_gaps_of_the_whole_table() {
+        // Only the first row has two lines, which puts a quarter of a line
+        // between all rows, also those on the next page.
+        let long = "word ".repeat(30);
+        let rows = "<tr><td>2</td><td>two</td></tr>".repeat(20);
+        let body = format!("<table><tr><td>1</td><td>{long}</td></tr>{rows}</table>");
+        let pages = pages("", &body);
+        let second = baselines(&pages[1]);
+        assert!(second.len() > 3);
+        assert!(second.windows(2).all(|pair| pair[1] - pair[0] == 56 + 14));
+    }
+
+    #[test]
+    fn a_drop_cap_of_three_or_four_lines_is_not_divided() {
+        // Room is left for one line less than the cap has, two beside a cap of
+        // 4em and three beside one of 5em. The lines of the last paragraph have
+        // no hyphens that would keep them together.
+        for (size, before) in [(4, 8), (5, 7)] {
+            let css = format!("p {{ margin: 0 }} span {{ float: left; font-size: {size}em }}");
+            let body = "<p>one</p>".repeat(before)
+                + "<p><span>T</span>one<br/>two<br/>three<br/>four<br/>five<br/>six</p>";
+            assert_eq!(line_counts(&css, &body), [before, 6], "{size}em");
+        }
+    }
+
+    #[test]
     fn page_starts_of_an_empty_section_change_nothing() {
         let mut empty = unfinished("", "<p> </p>");
         assert!(empty.page_starts().is_empty());

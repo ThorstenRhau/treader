@@ -996,6 +996,62 @@ mod tests {
     }
 
     #[test]
+    fn a_file_half_counted_in_the_old_look_is_counted_again_in_the_new_one() {
+        let paragraph = "<p>The river ran slowly past the old mill in the summer.</p>".repeat(9);
+        let text = format!("<html><body>{paragraph}</body></html>");
+        let epub = TestEpub::files(&[&text, &text]);
+        let cache = epub.path.with_extension("cache");
+        let _ = std::fs::remove_file(&cache);
+        let large = Settings {
+            size: 48,
+            ..settings()
+        };
+        let open = |settings| {
+            Reader::open_with(&epub.path, START, settings, built_in(), Some(&cache)).unwrap()
+        };
+        let mut reader = open(settings());
+        while reader.background.is_none() {
+            assert!(reader.step());
+        }
+        assert!(reader.step());
+        assert!(reader.background.is_some(), "half counted");
+        reader.change(large);
+        while reader.step() {}
+        reader.save_cache(&cache).unwrap();
+
+        let next = open(large);
+        assert!(next.is_counted());
+        let mut fresh = Reader::open(&epub.path, START, large).unwrap();
+        while fresh.step() {}
+        assert_eq!(next.table, fresh.table);
+        std::fs::remove_file(&cache).unwrap();
+    }
+
+    #[test]
+    fn a_save_before_the_chapters_are_known_does_not_lose_them() {
+        let chapter = |title: &str| format!("<html><body><h1>{title}</h1></body></html>");
+        let epub = TestEpub::files(&[&chapter("One"), &chapter("Two")]);
+        let cache = epub.path.with_extension("cache");
+        let _ = std::fs::remove_file(&cache);
+        let open =
+            || Reader::open_with(&epub.path, START, settings(), built_in(), Some(&cache)).unwrap();
+        let mut reader = open();
+        // All pages are counted one step before the chapters are known.
+        while reader.known_looks().is_empty() {
+            assert!(reader.step());
+        }
+        assert!(!reader.knows_chapters());
+        reader.save_cache(&cache).unwrap();
+
+        let mut next = open();
+        while next.step() {}
+        let chapters = next.index.chapters.iter();
+        let titles: Vec<_> = chapters.map(|chapter| chapter.title.as_str()).collect();
+        assert_eq!(titles, ["One", "Two"]);
+        let _ = std::fs::remove_file(&cache);
+    }
+
+    #[test]
     fn a_prepared_page_is_the_same_as_a_drawn_one() {
         let mut reader = open(START);
         reader.draw();

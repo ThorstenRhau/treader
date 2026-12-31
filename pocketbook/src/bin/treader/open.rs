@@ -399,6 +399,19 @@ mod tests {
     }
 
     #[test]
+    fn a_setting_that_the_user_changes_is_kept_for_the_next_opening() {
+        let (drive, book) = (Drive::new("kept"), book());
+        let path = book.path.to_str().unwrap();
+        let open = || session(path, &drive.folder(), SCREEN).unwrap();
+        let mut first = open();
+        assert_ne!(first.font(), "Literata");
+        assert!(first.choose_font("Literata"));
+        // Written once the page is drawn.
+        first.page();
+        assert_eq!(open().font(), "Literata");
+    }
+
+    #[test]
     fn a_book_that_cannot_be_opened_gives_a_message_and_a_reason_in_the_log() {
         let drive = Drive::new("bad");
         let damaged = drive.0.join("bad.epub");

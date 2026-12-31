@@ -504,6 +504,26 @@ mod tests {
     }
 
     #[test]
+    fn nothing_of_the_page_shows_below_a_panel_without_a_progress_box() {
+        let settings = Settings {
+            strip: 0,
+            ..Settings::default()
+        };
+        // A page that is all ink.
+        let mut image = GrayImage::new(settings.screen);
+        image.pixels.fill(0);
+        let mut canvas = Canvas {
+            image: &mut image,
+            painter: &mut Painter::default(),
+            shaper: &mut shaper(),
+            settings,
+        };
+        canvas.panel(1000);
+        let below = usize::from(1000 + LINE) * image.width;
+        assert!(image.pixels[below..].iter().all(|&pixel| pixel == 255));
+    }
+
+    #[test]
     fn a_touch_right_beside_a_button_means_it() {
         let settings = Settings::default();
         let top = row(bottom(&settings), 0);

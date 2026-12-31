@@ -434,7 +434,7 @@ mod tests {
     use std::sync::{Mutex, MutexGuard, PoisonError};
 
     use crate::test_epub::TestEpub;
-    use crate::test_fonts::{LITERATA, renamed};
+    use crate::test_fonts::{AMARON, LITERATA, renamed};
 
     fn c(path: &Path) -> CString {
         CString::new(path.to_str().unwrap()).unwrap()
@@ -1093,6 +1093,77 @@ mod tests {
             treader_close(book);
         }
         assert!(folder.0.join("places").exists());
+    }
+
+    #[test]
+    fn a_save_that_fails_is_said_in_the_log() {
+        let (epub, folder) = (epub("<html/>"), Folder::new("save-fails"));
+        // A folder in the way of the file.
+        fs::create_dir(folder.0.join("places")).unwrap();
+        unsafe {
+            let book = folder.open(&epub.path);
+            assert_eq!(next(book), PAGE);
+            assert!(!folder.0.join("last-error.log").exists());
+            treader_save(book);
+            assert_eq!(reasons(&folder.error()).len(), 1);
+            treader_close(book);
+        }
+    }
+
+    /// Opens a book while the thread unwinds from another panic. `set_hook`
+    /// panics then, so this is a panic inside `treader_open`.
+    fn open_with_a_panic(folder: &Folder, book: &Path) -> *mut Book {
+        struct Opens<'a>(&'a Folder, &'a Path, &'a mut *mut Book);
+        impl Drop for Opens<'_> {
+            fn drop(&mut self) {
+                *self.2 = self.0.open(self.1);
+            }
+        }
+        let mut opened = ptr::dangling_mut();
+        let _ = panic::catch_unwind(AssertUnwindSafe(|| {
+            let _opens = Opens(folder, book, &mut opened);
+            panic::resume_unwind(Box::new(()));
+        }));
+        opened
+    }
+
+    #[test]
+    fn a_panic_at_the_opening_takes_back_the_fonts_of_the_book() {
+        let (epub, folder) = (epub("<html/>"), Folder::new("open-panic"));
+        let book_fonts = folder.0.join("book-fonts");
+        fs::write(&book_fonts, format!("{}\n", epub.path.display())).unwrap();
+        assert!(open_with_a_panic(&folder, &epub.path).is_null());
+        assert_eq!(fs::read_to_string(&book_fonts).unwrap(), "");
+        assert!(!folder.0.join("opening").exists());
+    }
+
+    #[test]
+    fn a_chosen_font_that_cannot_be_read_is_said_in_the_log() {
+        let (epub, root) = (epub("<html/>"), Folder::new("broken-font"));
+        let folder = root.0.join(".adds/treader");
+        fs::create_dir_all(&folder).unwrap();
+        fs::create_dir_all(root.0.join("fonts")).unwrap();
+        for (style, font) in AMARON.iter().enumerate() {
+            let font = renamed(font, "Amaron", "Broken");
+            // A copy that was broken off.
+            let end = font.len() - if style == 2 { 100 } else { 0 };
+            let name = root.0.join("fonts").join(format!("{style}.ttf"));
+            fs::write(name, &font[..end]).unwrap();
+        }
+        unsafe {
+            let book = treader_open(c(&epub.path).as_ptr(), c(&folder).as_ptr());
+            page(book);
+            // The menu, "Settings", the name of the font, and in the list the
+            // fourth font, after the three built-in ones.
+            assert_eq!(tap(book, (500, 700)), PAGE);
+            assert_eq!(tap(book, (750, 1340)), PAGE);
+            assert_eq!(tap(book, (724, 1340)), PAGE);
+            assert_eq!(tap(book, (500, 414)), FLASH);
+            treader_close(book);
+        }
+        let log = fs::read_to_string(folder.join("last-error.log")).unwrap();
+        assert!(log.ends_with("2.ttf is cut off\n"), "{log}");
+        assert_eq!(reasons(&log).len(), 1, "{log}");
     }
 
     #[test]

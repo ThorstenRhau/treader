@@ -1209,6 +1209,18 @@ mod tests {
     }
 
     #[test]
+    fn words_joined_by_no_break_spaces_wrap_if_they_are_wider_than_a_line() {
+        // Words of one letter, which cannot be split inside.
+        let body = format!("<p>{}</p>", ["a"; 30].join("&#160;"));
+        let mut paragraph = Broken::new(&body, 200);
+        let lines = paragraph.paragraph.lines.len();
+        assert!(lines > 2, "{:?}", paragraph.lines());
+        for line in 0..lines {
+            assert!(paragraph.edges(line).1 <= 200, "line {line}");
+        }
+    }
+
+    #[test]
     fn a_comma_hangs_out_of_a_justified_line() {
         let mut paragraph = Broken::new("<p>one two, 123456789</p>", 200);
         assert_eq!(paragraph.lines()[0], "one two,");
