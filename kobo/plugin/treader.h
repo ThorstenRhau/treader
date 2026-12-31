@@ -1,5 +1,6 @@
 // What the engine library, written in Rust, does for the plugin. All calls come
-// from Nickel's GUI thread. After a panic, a book only fails until it is closed.
+// from Nickel's GUI thread. After a panic, a book only fails until it is closed,
+// except after one in treader_prepare while a page was drawn in advance.
 #pragma once
 #include <stdint.h>
 
@@ -32,7 +33,9 @@ treader_book *treader_open(const char *book, const char *folder);
 // The current page, one byte per pixel, 0 is black. Valid until the next call.
 // Null after a failure.
 const uint8_t *treader_page(treader_book *);
-// A finger came down and left. Returns a treader_answer.
+// A finger came down and left. Returns a treader_answer. After treader_prepare
+// has opened the book anew, this and treader_define do nothing but return
+// TREADER_FLASH, until treader_page has given the new page.
 int treader_touch(treader_book *, int from_x, int from_y, int to_x, int to_y);
 // A finger has rested on the page. Shows the definition of the word under it, or
 // why there is none, in a panel that treader_touch then handles. Writes the
@@ -51,7 +54,10 @@ int treader_shown(int light, int level);
 // until the next call. Null after a failure.
 const uint8_t *treader_notice(treader_book *, int light, int level);
 // Draws the pages around the current one and counts the pages of the book, for
-// about 20 ms. Returns 1 if there is more to do, otherwise 0.
+// about 20 ms. Returns 1 if there is more to do, otherwise 0. After a panic while
+// a page is drawn, it opens the book anew at the same place, draws and counts
+// nothing in advance from then on, and returns 0. If that fails, the book only
+// fails.
 int treader_prepare(treader_book *);
 // Writes the place and what is known about the book, if that has changed.
 void treader_save(treader_book *);

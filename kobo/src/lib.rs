@@ -1,5 +1,11 @@
 //! The C interface of `plugin/treader.h`. A panic never crosses it: it ends the
-//! session, and every later call for that book reports a failure.
+//! session, and every later call for that book reports a failure. The place of
+//! the last page that was shown is kept.
+//!
+//! A panic while a page is drawn in advance is no reason to close the book, or
+//! one right before a page that always panics would close itself at each
+//! opening. The session is then opened anew, and does no more work in advance.
+//! The next touch only shows its page.
 //!
 //! A crash that is no panic, such as a full stack, ends Nickel, and Nickel may
 //! open the same book again when it starts. So the file `opening` names a book
@@ -35,6 +41,7 @@ use engine::dictionary::{self, stardict::StarDict};
 use engine::error_log::write_error;
 use engine::firmware;
 use engine::light::Light;
+use engine::reader::Place;
 use engine::session::{Answer, Session};
 use engine::settings::Settings;
 
@@ -59,8 +66,17 @@ pub struct Book {
     folder: PathBuf,
     /// The file that names the book, until it has opened without a crash.
     opening: Option<PathBuf>,
-    path: Vec<u8>,
-    /// Whether to count the pages of the book. Not if that has crashed.
+    path: String,
+    /// The place of the last page that was drawn for the screen. A touch alone
+    /// does not change it, because its page may panic when it is drawn.
+    place: Option<Place>,
+    /// Whether the screen still shows a page of the session before this one,
+    /// maybe with a panel or in another font. A touch then only shows the page.
+    is_stale: bool,
+    /// Whether to draw pages in advance. Not after a panic there.
+    prepares: bool,
+    /// Whether to count the pages of the book. Not if that has crashed, and not
+    /// if no pages are drawn in advance, because the count draws them too.
     counts: bool,
     /// Whether the file `counting` names the book since this opening.
     is_counting: bool,
@@ -132,42 +148,23 @@ pub unsafe extern "C" fn treader_open(book: *const c_char, folder: *const c_char
         if cfg!(feature = "panic") {
             panic!("this test version cannot open any book");
         }
-        let places = folder.join("places");
-        let mut settings = Settings::default();
-        // Own fonts are in `fonts` at the root of the drive, two folders above
-        // that of the plugin.
-        let fonts = folder.ancestors().nth(2).unwrap_or(&folder).join("fonts");
-        let file = folder.join("settings.txt");
-        let (choices, families, problem) = Choices::load(file, fonts, &mut settings);
-        if let Some(problem) = problem {
-            write_error(&folder, &format_args!("settings.txt: {problem}"));
-        }
-        match Session::open(book.to_str().unwrap(), places, settings, families) {
-            Ok(mut session) => {
-                session.keep_choices(choices);
-                // The fonts of the book, which the user chose, cannot be read.
-                if let Some(problem) = session.take_problem() {
-                    write_error(&folder, &problem);
-                }
-                let counts = !names(&folder.join("counting"), book.to_bytes());
-                if !counts {
-                    session.skip_counting();
-                }
-                Box::into_raw(Box::new(Book {
-                    session: Some(session),
-                    folder: folder.clone(),
-                    opening: Some(opening.clone()),
-                    path: book.to_bytes().to_vec(),
-                    counts,
-                    is_counting: false,
-                    dictionary: None,
-                }))
-            }
-            Err(error) => {
-                write_error(&folder, &error);
-                ptr::null_mut()
-            }
-        }
+        let path = book.to_str().unwrap();
+        let counts = !names(&folder.join("counting"), path.as_bytes());
+        let Some(session) = open_session(path, &folder, counts) else {
+            return ptr::null_mut();
+        };
+        Box::into_raw(Box::new(Book {
+            session: Some(session),
+            folder: folder.clone(),
+            opening: Some(opening.clone()),
+            path: path.to_owned(),
+            place: None,
+            is_stale: false,
+            prepares: true,
+            counts,
+            is_counting: false,
+            dictionary: None,
+        }))
     });
     let book = opened.unwrap_or_else(|_| {
         forget_book_fonts();
@@ -179,13 +176,48 @@ pub unsafe extern "C" fn treader_open(book: *const c_char, folder: *const c_char
     book
 }
 
+/// Opens a book at its saved place with what the user chose. None after an
+/// error, which is then in the log.
+fn open_session(book: &str, folder: &Path, counts: bool) -> Option<Session> {
+    let mut settings = Settings::default();
+    // Own fonts are in `fonts` at the root of the drive, two folders above that
+    // of the plugin.
+    let fonts = folder.ancestors().nth(2).unwrap_or(folder).join("fonts");
+    let file = folder.join("settings.txt");
+    let (choices, families, problem) = Choices::load(file, fonts, &mut settings);
+    if let Some(problem) = problem {
+        write_error(folder, &format_args!("settings.txt: {problem}"));
+    }
+    let mut session = Session::open(book, folder.join("places"), settings, families)
+        .inspect_err(|error| write_error(folder, error))
+        .ok()?;
+    session.keep_choices(choices);
+    // The fonts of the book, which the user chose, cannot be read.
+    if let Some(problem) = session.take_problem() {
+        write_error(folder, &problem);
+    }
+    if !counts {
+        session.skip_counting();
+    }
+    Some(session)
+}
+
 /// # Safety
 /// `book` comes from `treader_open` and is not closed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn treader_page(book: *mut Book) -> *const u8 {
     // SAFETY: the caller promises it.
     let book = unsafe { &mut *book };
-    book.guard(ptr::null(), |session, _| session.page().as_ptr())
+    let drawn = book.guard(None, |session, _| {
+        let page = session.page().as_ptr();
+        Some((page, session.place()))
+    });
+    let Some((page, place)) = drawn else {
+        return ptr::null();
+    };
+    book.place = Some(place);
+    book.is_stale = false;
+    page
 }
 
 /// # Safety
@@ -200,6 +232,9 @@ pub unsafe extern "C" fn treader_touch(
 ) -> c_int {
     // SAFETY: the caller promises it.
     let book = unsafe { &mut *book };
+    if book.is_stale {
+        return FLASH;
+    }
     book.guard(CLOSE, |session, folder| {
         let answer = session.touch((from_x, from_y), (to_x, to_y));
         // A font that the user chose and that cannot be read.
@@ -232,6 +267,9 @@ fn number_of(answer: Answer) -> c_int {
 pub unsafe extern "C" fn treader_define(book: *mut Book, x: c_int, y: c_int) -> c_int {
     // SAFETY: the caller promises it.
     let book = unsafe { &mut *book };
+    if book.is_stale {
+        return FLASH;
+    }
     let kept = book.dictionary.take();
     let mut stardict = kept.unwrap_or_else(|| StarDict::new(book.folder.join("dictionary")));
     let answer = book.guard(CLOSE, |session, folder| match session.word((x, y)) {
@@ -307,8 +345,16 @@ fn light_of(number: c_int) -> Light {
 pub unsafe extern "C" fn treader_prepare(book: *mut Book) -> c_int {
     // SAFETY: the caller promises it.
     let book = unsafe { &mut *book };
-    if book.guard(false, |session, _| session.prepare_page()) {
-        return 1;
+    if book.session.is_none() {
+        return 0;
+    }
+    if book.prepares {
+        if book.guard(false, |session, _| session.prepare_page()) {
+            return 1;
+        }
+        if book.session.is_none() {
+            book.open_anew();
+        }
     }
     book.opened();
     if !book.start_counting() {
@@ -382,7 +428,7 @@ impl Book {
         }
         if !self.is_counting {
             self.is_counting = true;
-            write_name(&self.folder.join("counting"), &self.path);
+            write_name(&self.folder.join("counting"), self.path.as_bytes());
         }
         true
     }
@@ -396,8 +442,31 @@ impl Book {
         }
     }
 
+    /// Opens the session anew after a panic while a page was drawn in advance.
+    /// The user still sees the page before it, whose place is written. If this
+    /// fails too, the book has no session, as after any other panic.
+    fn open_anew(&mut self) {
+        self.prepares = false;
+        self.counts = false;
+        // A font of the book may be the cause.
+        let _ = Session::forget_book_fonts(&self.folder.join("places"), &self.path);
+        let opened = panic::catch_unwind(|| open_session(&self.path, &self.folder, false));
+        self.session = opened.ok().flatten();
+        self.is_stale = self.session.is_some();
+    }
+
+    /// Writes the place of the last page that was shown.
+    fn keep_place(&self) {
+        let places = self.folder.join("places");
+        if let Some(place) = self.place
+            && let Err(error) = Session::keep_place(&places, &self.path, place)
+        {
+            write_error(&self.folder, &error);
+        }
+    }
+
     /// Runs `work`. After a panic the session may be half changed, so it is
-    /// not used again.
+    /// not used again, and the place is kept.
     fn guard<T>(&mut self, failed: T, work: impl FnOnce(&mut Session, &Path) -> T) -> T {
         let Some(mut session) = self.session.take() else {
             return failed;
@@ -407,6 +476,7 @@ impl Book {
             (session, result)
         }));
         let Ok((session, result)) = done else {
+            self.keep_place();
             return failed;
         };
         self.session = Some(session);
@@ -1055,14 +1125,290 @@ mod tests {
         }
     }
 
+    /// Made-up words that make the engine panic, as docs/design.md says of very
+    /// long words: one when its last page is drawn, the other when it is laid
+    /// out.
+    fn bad_words() -> [(&'static str, String); 2] {
+        [
+            ("drawn", "\u{4e00}".repeat(22_000)),
+            ("laid-out", "a".repeat(67_000)),
+        ]
+    }
+
+    /// A book with such a word between pages of text. The word "z" is only in
+    /// its second file.
+    fn bad_epub(word: &str) -> TestEpub {
+        let text = "<p>The river ran slowly past the old mill in the summer.</p>".repeat(90);
+        TestEpub::files(&[
+            &format!("<html><body>{text}<p>{word}</p>{text}</body></html>"),
+            &format!("<html><body>{text}<p>z</p>{text}</body></html>"),
+        ])
+    }
+
+    /// Does what Nickel does with an answer. None if the book closes.
+    unsafe fn shown(book: *mut Book, answer: c_int) -> Option<Vec<u8>> {
+        unsafe {
+            let closes = answer == CLOSE || treader_page(book).is_null();
+            (!closes).then(|| page(book))
+        }
+    }
+
+    /// Nickel's calls when a page goes away.
+    unsafe fn leave(book: *mut Book) {
+        unsafe {
+            treader_save(book);
+            treader_close(book);
+        }
+    }
+
+    /// Reads until a turn closes the book, and returns the last page. The pages
+    /// are not counted, as if the user turned quickly.
+    unsafe fn read_to_the_bad_page(folder: &Folder, epub: &TestEpub) -> Vec<u8> {
+        unsafe {
+            fs::write(folder.0.join("counting"), c(&epub.path).as_bytes()).unwrap();
+            let book = folder.open(&epub.path);
+            let mut last = page(book);
+            prepare(book);
+            // More turns than the book has pages before the bad one.
+            for _ in 0..50 {
+                let Some(page) = shown(book, next(book)) else {
+                    leave(book);
+                    return last;
+                };
+                last = page;
+                prepare(book);
+            }
+            panic!("the words no longer panic, or no turn gets there");
+        }
+    }
+
+    fn panics(folder: &Folder) -> usize {
+        folder.error().matches("panicked at ").count()
+    }
+
     #[test]
-    fn a_panic_while_preparing_a_page_gives_the_book_to_kobo_once() {
+    fn a_page_that_always_panics_does_not_make_the_book_unusable() {
+        for (name, word) in bad_words() {
+            let (epub, folder) = (bad_epub(&word), Folder::new(&format!("bad-{name}")));
+            unsafe {
+                let before = read_to_the_bad_page(&folder, &epub);
+                // In advance, and at the turn.
+                assert_eq!(panics(&folder), 2, "{name}");
+
+                for opening in 0..4 {
+                    // As after another book was counted.
+                    let _ = fs::remove_file(folder.0.join("counting"));
+                    fs::remove_file(folder.0.join("last-error.log")).unwrap();
+                    let book = folder.open(&epub.path);
+                    assert!(!book.is_null(), "{name} {opening}");
+                    assert!(page(book) == before, "{name} {opening}");
+                    prepare(book);
+                    assert_eq!(panics(&folder), 1, "{name} {opening}");
+                    assert!(!folder.0.join("opening").exists());
+
+                    // The first touch, the menu, and a turn back and forth.
+                    assert_eq!(tap(book, (500, 700)), FLASH, "{name} {opening}");
+                    assert!(page(book) == before, "{name} {opening}");
+                    let menu = shown(book, tap(book, (500, 700)));
+                    assert!(menu.is_some_and(|menu| menu != before), "{name} {opening}");
+                    assert_eq!(tap(book, (500, 700)), FLASH);
+                    prepare(book);
+                    assert!(shown(book, previous(book)).is_some_and(|page| page != before));
+                    prepare(book);
+                    assert!(shown(book, next(book)) == Some(before.clone()));
+                    prepare(book);
+                    assert_eq!(panics(&folder), 1, "{name} {opening}");
+
+                    assert!(shown(book, next(book)).is_none(), "{name} {opening}");
+                    assert_eq!(panics(&folder), 2, "{name} {opening}");
+                    leave(book);
+                }
+
+                // Past it: in the menu "Search", the key z and "Search", and
+                // the first match.
+                let book = folder.open(&epub.path);
+                prepare(book);
+                assert!(shown(book, next(book)) == Some(before.clone()), "{name}");
+                for at in [(500, 700), (321, 1340), (250, 1222), (870, 1340)] {
+                    assert_eq!(tap(book, at), PAGE, "{name} {at:?}");
+                }
+                let past = shown(book, tap(book, (500, 150)));
+                assert!(past.is_some(), "{name}");
+                prepare(book);
+                // A tap on the page closes the bar of the match.
+                let past = shown(book, tap(book, (500, 300))).unwrap();
+                assert!(past != before, "{name}");
+                leave(book);
+                let book = folder.open(&epub.path);
+                assert!(page(book) == past, "{name}");
+                leave(book);
+            }
+        }
+    }
+
+    unsafe fn previous(book: *mut Book) -> c_int {
+        unsafe { treader_touch(book, 300, 700, 900, 700) }
+    }
+
+    #[test]
+    fn the_first_touch_after_a_panic_in_advance_only_shows_the_page() {
+        let [(_, word), _] = bad_words();
+        let (epub, folder) = (bad_epub(&word), Folder::new("first-touch"));
+        unsafe {
+            let before = read_to_the_bad_page(&folder, &epub);
+            let book = folder.open(&epub.path);
+            page(book);
+            prepare(book);
+            // Until the page is drawn.
+            assert_eq!(previous(book), FLASH);
+            assert_eq!(previous(book), FLASH);
+            assert!(page(book) == before);
+            assert_eq!(previous(book), PAGE);
+            assert!(page(book) != before);
+            treader_close(book);
+
+            // A long press is a touch too.
+            let book = folder.open(&epub.path);
+            page(book);
+            prepare(book);
+            assert_eq!(hold(book, ON_A_WORD), FLASH);
+            assert!(page(book) == before);
+            assert_eq!(hold(book, ON_A_WORD), PAGE);
+            assert!(page(book) != before);
+            treader_close(book);
+        }
+    }
+
+    #[test]
+    fn a_panel_on_the_screen_at_a_panic_in_advance_goes_at_the_first_touch() {
+        let [_, (_, word)] = bad_words();
+        let (epub, folder) = (bad_epub(&word), Folder::new("stale-panel"));
+        let log = folder.0.join("last-error.log");
+        unsafe {
+            read_to_the_bad_page(&folder, &epub);
+            // To where the bad page is no neighbor.
+            let book = folder.open(&epub.path);
+            for _ in 0..2 {
+                assert_eq!(previous(book), PAGE);
+                page(book);
+            }
+            leave(book);
+            fs::remove_file(&log).unwrap();
+
+            let book = folder.open(&epub.path);
+            page(book);
+            prepare(book);
+            assert!(!log.exists());
+            // The menu, "Settings", and minus for the size until it is one.
+            assert_eq!(tap(book, (500, 700)), PAGE);
+            assert_eq!(tap(book, (750, 1340)), PAGE);
+            let minus = (504, 1124);
+            let mut sheet = page(book);
+            while !log.exists() {
+                assert_eq!(tap(book, minus), PAGE);
+                sheet = page(book);
+                prepare(book);
+            }
+            assert_eq!(panics(&folder), 1);
+
+            assert_eq!(tap(book, minus), FLASH);
+            let plain = page(book);
+            assert!(plain != sheet);
+            // The menu opens and closes as ever.
+            assert_eq!(tap(book, (500, 700)), PAGE);
+            assert!(page(book) != plain);
+            assert_eq!(tap(book, (500, 700)), FLASH);
+            assert!(page(book) == plain);
+            leave(book);
+
+            let book = folder.open(&epub.path);
+            assert!(page(book) == plain, "without the sheet");
+            treader_close(book);
+        }
+    }
+
+    #[test]
+    fn a_panic_at_a_touch_keeps_the_place() {
+        let (epub, folder) = (epub("<html/>"), Folder::new("touch-panic"));
+        unsafe {
+            let book = folder.open(&epub.path);
+            page(book);
+            prepare(book);
+            next(book);
+            page(book);
+            next(book);
+            let last = page(book);
+            prepare(book);
+            assert_eq!((*book).guard(CLOSE, |_, _| panic!("wrong")), CLOSE);
+            leave(book);
+
+            let book = folder.open(&epub.path);
+            // The progress box is the same once the pages are counted.
+            prepare(book);
+            assert!(page(book) == last);
+            treader_close(book);
+        }
+    }
+
+    #[test]
+    fn a_place_that_cannot_be_kept_after_a_panic_is_said_in_the_log() {
+        let (epub, folder) = (epub("<html/>"), Folder::new("panic-no-place"));
+        // A folder in the way of the file.
+        fs::create_dir(folder.0.join("places")).unwrap();
+        unsafe {
+            let book = folder.open(&epub.path);
+            page(book);
+            (*book).guard((), |_, _| panic!("wrong"));
+            leave(book);
+        }
+        let log = folder.error();
+        let reasons = reasons(&log);
+        assert_eq!(reasons.len(), 2, "{log}");
+        assert!(reasons[1].starts_with("places: "), "{log}");
+    }
+
+    #[test]
+    fn a_panic_while_preparing_a_page_takes_back_the_fonts_of_the_book() {
+        let [(_, word), _] = bad_words();
+        let (epub, folder) = (bad_epub(&word), Folder::new("prepare-fonts"));
+        let book_fonts = folder.0.join("book-fonts");
+        unsafe {
+            read_to_the_bad_page(&folder, &epub);
+            fs::write(&book_fonts, format!("{}\n", epub.path.display())).unwrap();
+            let book = folder.open(&epub.path);
+            page(book);
+            assert_ne!(fs::read_to_string(&book_fonts).unwrap(), "");
+            prepare(book);
+            assert_eq!(fs::read_to_string(&book_fonts).unwrap(), "");
+            treader_close(book);
+        }
+    }
+
+    #[test]
+    fn a_book_that_cannot_be_opened_anew_after_a_panic_closes() {
+        let [(_, word), _] = bad_words();
+        let (epub, folder) = (bad_epub(&word), Folder::new("not-anew"));
+        unsafe {
+            read_to_the_bad_page(&folder, &epub);
+            let book = folder.open(&epub.path);
+            page(book);
+            fs::write(&epub.path, "no zip").unwrap();
+            prepare(book);
+            assert!(folder.error().ends_with("no zip directory\n"));
+            assert_eq!(next(book), CLOSE);
+            leave(book);
+            assert!(folder.0.join("opening").exists());
+        }
+    }
+
+    #[test]
+    fn a_panic_before_pages_are_prepared_gives_the_book_to_kobo_once() {
         let (epub, folder) = (epub("<html/>"), Folder::new("prepare-panic"));
         let opening = folder.0.join("opening");
         unsafe {
             let book = folder.open(&epub.path);
             page(book);
-            // As if the page beside the first one did it.
+            // As if a quick turn to the page beside the first one did it.
             (*book).guard(false, |_, _| panic!("wrong"));
             assert_eq!(treader_prepare(book), 0);
             assert!(opening.exists(), "after the work");

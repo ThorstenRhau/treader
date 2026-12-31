@@ -156,6 +156,12 @@ impl Session {
         places::set_book_fonts(&book_fonts_file(places), book, false)
     }
 
+    /// Writes where the user was in a book whose session is gone, as after a
+    /// panic.
+    pub fn keep_place(places: &Path, book: &str, place: Place) -> io::Result<()> {
+        places::write(places, book, place)
+    }
+
     /// Takes the user's choice of font, and keeps it from now on, with all
     /// that the user changes. Without it, only the built-in fonts can be
     /// chosen, and nothing is kept.
@@ -295,7 +301,7 @@ impl Session {
     }
 
     /// Where the reader is, which is at or after the start of the shown page.
-    fn place(&self) -> Place {
+    pub fn place(&self) -> Place {
         self.anchor.unwrap_or_else(|| self.reader.place())
     }
 

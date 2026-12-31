@@ -276,7 +276,8 @@ not start. How long a write takes on the Clara is **[U]**.
 
 If a function is missing or a write fails, the reason is in `last-error.log` and
 reading goes on. Nothing is tried again before the next save, which writes all
-columns. After a panic of the engine nothing is written to the library.
+columns. After a panic of the engine that closes the book, nothing is written to
+the library.
 
 ### Light
 
@@ -518,9 +519,11 @@ The engine therefore writes the path of a book to `.adds/treader/opening`
 before it opens it, and deletes the file when the first page and the pages
 beside it are drawn, when the book fails to open, or when it is closed **[T]**.
 After a Rust panic between the opening and the drawing of those pages, the file
-stays, also when the book is closed **[T]**. Otherwise a book with a page that
+stays, also when the book is closed **[T]**. Otherwise a book whose first page
 makes the engine panic would close itself after every opening, and Kobo's reader
-would never get it.
+would never get it. Since 2026-12-31 a panic while the pages beside it are drawn
+[keeps the book open](design.md#a-panic-on-the-clara), and the file is deleted
+**[T]**.
 If the file still names the book at the next opening, Kobo's reader gets it that
 once. It costs a write and a delete for each opening, and nothing at a page
 turn. So a book that crashes tReader at opening does not end Nickel twice in a
@@ -536,10 +539,11 @@ The file `.adds/treader/last-error.log` keeps the last 20 reasons of failures,
 each with its time in UTC. Lines that the C++ part writes have no time, and it
 removes none: the engine cuts the file back at its next line.
 
-A book whose path is still in `opening`, or whose opening made the engine panic,
-also loses [Book's fonts](design.md#the-fonts-of-a-book). Those fonts are the one
-choice that holds for this book alone, so they would otherwise be read again at
-each opening. A book that did not open because of an ordinary error, such as a
+A book whose path is still in `opening`, or that made the engine panic at the
+opening or while a page was drawn in advance, also loses
+[Book's fonts](design.md#the-fonts-of-a-book). Those fonts are the one choice
+that holds for this book alone, so they would otherwise be read again at each
+opening. A book that did not open because of an ordinary error, such as a
 malformed file, keeps the choice.
 
 After that, the timer counts the pages of all chapters, also of those far from
@@ -560,10 +564,14 @@ deleting the file, ends it. The file
 is written once for each opening of a book that is not counted yet, once more
 after a sleep in between, and never when the cache has the pages.
 
-A crash at a later page turn cannot repeat by itself. The place is saved only at
-sleep and close, after the page there and the pages beside it were drawn, and
-drawing them is what an opening does. The user has to turn to the same page
-again.
+A crash at a later page turn cannot repeat by itself. At sleep and close, the
+place is normally saved after the page there and the pages beside it were drawn,
+and drawing them is what an opening does. The user has to turn to the same page
+again. Since 2026-12-31 a Rust panic also writes the place, that of the last page
+that was shown. The pages beside it may not have been drawn then, and one of
+them may be the page that panics. That does not close the book at the next
+opening, because a panic while they are drawn
+[keeps the book open](design.md#a-panic-on-the-clara) **[T]**.
 
 ### What can still go wrong
 

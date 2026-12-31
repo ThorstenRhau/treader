@@ -362,7 +362,10 @@ then crash the Clara. The Clara can update by itself when it has Wi-Fi.
   Settings, Device information. tReader stands aside on any major version but 4.
   The reason is in `.adds/treader/last-error.log`.
 - **A book opens in Kobo's reader, or the page closes by itself.** The reason is
-  in `.adds/treader/last-error.log`. A damaged chapter also closes the page.
+  in `.adds/treader/last-error.log`. A damaged chapter also closes the page. The
+  book opens again at the page that you saw last. If the next page closes it
+  each time, go past that page with **Search** in the menu: look for a word from
+  a later chapter. The first tap may then only show the page again.
 - **Kobo's library shows an old percent or date.** Close the book and look again.
   If it stays so, the reason is in `.adds/treader/last-error.log`. Reading is not
   affected.

@@ -128,7 +128,8 @@ book. It is written only if a page was turned since the book opened: with
 another look, the page with the position starts before it, and looking at it
 must not move the position back. The position is also written before each lookup
 in the [dictionary](#the-dictionary). Page turns write nothing. A crash can
-therefore lose the position since the last sleep or lookup.
+therefore lose the position since the last sleep or lookup. On the Clara a
+[panic](#a-panic-on-the-clara) does not.
 [Bookmarks](#bookmarks) are written when they change.
 
 *Alternative:* store the finished layout, as CREngine does. That means far
@@ -1558,7 +1559,8 @@ What **Book's fonts** does:
   at the next change of the look. Fonts obscured in Adobe's way are revealed with
   the first identifier of the book that is a UUID. A font that
   passes the check could still crash the engine. So on the Clara a book whose
-  last opening ended Nickel, or made the engine panic, loses the choice. An
+  last opening ended Nickel, or that made the engine panic at the opening or
+  while a page was drawn in advance, loses the choice. An
   ordinary error, such as a damaged file, keeps it, and the reader for
   PocketBook [never takes it back](#pocketbook).
 - **Not read:** WOFF, WOFF2 and the IDPF way to obscure a font. No book of the
@@ -1736,8 +1738,10 @@ the value shows, the page with the notice of that value, prepare the next pages
 and the page numbers for a short time, save, percent, and close. Each that works
 on a book catches Rust panics. If opening fails for any reason, the plugin opens
 the book in Nickel. If something fails later, the page closes, and the reason is
-in a file. [Progress](integration.md#reading-progress) goes through one of
-Nickel's own functions, on the C++ side. If that fails, the book stays open.
+in a file. Only a panic while a page is drawn in advance
+[keeps the book open](#a-panic-on-the-clara).
+[Progress](integration.md#reading-progress) goes through one of Nickel's own
+functions, on the C++ side. If that fails, the book stays open.
 
 Nickel loads only the small C++ library when it starts. That library loads the
 engine at the first book that the user opens while tReader is switched on, of any
@@ -1749,6 +1753,43 @@ details.
 
 Left out until needed: plugin systems, an abstraction for a second engine,
 themes, bidirectional text.
+
+### A panic on the Clara
+
+Decided and built on 2026-12-31, tried on the Mac only **[T]**, not on a device
+**[U]**.
+
+- **The place is kept.** After any caught panic, the place of the last page that
+  was shown is written. The place after the touch would be wrong: a page can
+  panic only when it is drawn, and the book would then open at that page. If the
+  place cannot be written, the reason is in the log, and the book opens anew at
+  the place saved before.
+- **A panic at a touch**, or when its page is drawn, closes the book.
+- **A panic while a page beside the shown one is drawn in advance** does not.
+  Otherwise a book whose place is right before a page that always panics would
+  close at the first touch of each opening. The book loses its own fonts, which
+  may be the cause, and is opened anew at the same place. Until it is closed,
+  no more pages are drawn in advance, so turns are slower, and its pages are not
+  counted, because the count draws them too. If opening it anew fails, the book
+  closes at the next touch.
+- **The next touch or long press** after that does nothing but show the page
+  anew, with a flash. The screen still has the old page until then, maybe with a
+  panel that is gone, or in the book's own font.
+- **Lost at opening anew:** the way back of links, the matches of a search, the
+  time of the session, the turns until the next flash, and a page count that was
+  finished but not saved.
+- **Not counted there:** a book whose place is right before such a page is not
+  counted while it opens at that place. If it was not counted before, Contents
+  and Go to page stay off there, and Kobo's library gets an estimated percent.
+- **Ways past such a page:** Search, a bookmark or a link to another file of the
+  book. If the page panics only when it is drawn, places later in the same file
+  work too, and so do Contents and Go to page once the pages were counted at an
+  earlier opening. If it panics in layout, nothing after it in its file can be
+  shown, and the pages of the book are never counted.
+- **Left as it is,** read from the code and not run **[U]**: a book that was
+  shown in its own fonts is opened anew in the user's font. The page at the kept
+  place can then hold the bad text itself. The first touch closes the book, and
+  later openings fail at the first page and go to Kobo's reader.
 
 ### Kept on purpose
 
