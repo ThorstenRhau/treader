@@ -17,7 +17,10 @@ fn main() {
     let [path, words] = args.as_slice() else {
         panic!("usage: search <book.epub> <words>");
     };
-    let book = Book::open(Path::new(path)).expect("the book opens");
+    // The error can name a file of the book, and that its title.
+    let Ok(book) = Book::open(Path::new(path)) else {
+        panic!("the book does not open");
+    };
     let search = || Search::new(words).expect("the words have a letter or digit");
     let exact = || search().without_similar().run(&book);
     let both = || search().run(&book);
