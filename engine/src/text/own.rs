@@ -232,6 +232,8 @@ fn family_names(table: Name, variable: bool) -> Vec<String> {
                 return None;
             }
             let name = record.string(table.string_data()).ok()?.to_string();
+            // `settings.txt` keeps no spaces around a value.
+            let name = name.trim().to_owned();
             let order = (!is_typographic, record.language_id() != ENGLISH);
             Some((order, name)).filter(|(_, name)| !name.is_empty())
         })
@@ -311,6 +313,15 @@ mod tests {
         assert_eq!(widths("Ownfnt", &folder.0), widths("Amaron", &folder.0));
         let (families, family) = with_family("ownFNT", &folder.0).unwrap();
         assert_eq!((families.len(), family), (4, 3));
+    }
+
+    /// The file with the choices keeps no spaces around a value.
+    #[test]
+    fn a_family_name_has_no_spaces_around_it() {
+        let files = AMARON.map(|font| renamed(font, "Amaron", "Ownfn "));
+        let names = ["1.ttf", "2.ttf", "3.ttf", "4.ttf"];
+        let files: Vec<_> = names.into_iter().zip(files).collect();
+        assert!(with_family("Ownfn", &folder_of(&files).0).is_ok());
     }
 
     #[test]
