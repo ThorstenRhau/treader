@@ -107,10 +107,11 @@ a brief follows its brief and starts no subagents because of this section.
   that refuses every write below the folder, as
   [the run of 2026-12-30](docs/measurements.md#limits-against-hostile-books-2026-12-30)
   did. Its output must never contain titles, paths or text.
-- Copy nothing to a device unless the user says so. When you install tReader on
-  a device, leave `broken.epub` out, also the one in `drive/Books` for a
-  PocketBook, unless the user asks for the trial with it (the user,
-  2026-12-30).
+- Copy nothing to a device unless the user says so. An approved proposal in
+  [the release procedure](docs/releasing.md#the-release-procedure) says so for
+  that version. When you install tReader on a device, leave `broken.epub` out,
+  also the one in `drive/Books` for a PocketBook, unless the user asks for the
+  trial with it (the user, 2026-12-30).
 - Build what goes on a device for longer than a trial from the commit of a tag,
   without changes, so that the Layout tab shows the tag alone.
 
