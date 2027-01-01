@@ -809,7 +809,7 @@ mod tests {
             assert!(page(book) == plain);
 
             // The menu, and then a definition.
-            assert_eq!(tap(book, (500, 700)), PAGE);
+            assert_eq!(tap(book, (500, 400)), PAGE);
             let menu = page(book);
             assert_eq!(hold(book, ON_A_WORD), NOTHING);
             assert!(page(book) == menu);
@@ -851,7 +851,7 @@ mod tests {
             treader_save(book);
             assert!(folder.0.join("cache").exists());
             // The menu is a page like any other, and closes the book.
-            assert_eq!(treader_touch(book, 500, 700, 500, 700), PAGE);
+            assert_eq!(treader_touch(book, 500, 400, 500, 400), PAGE);
             assert_ne!(page(book), second);
             assert_eq!(treader_touch(book, 700, 1170, 700, 1170), NOTHING);
             assert_eq!(treader_touch(book, 964, 1340, 964, 1340), CLOSE);
@@ -929,7 +929,7 @@ mod tests {
             let tap = |book, x, y| treader_touch(book, x, y, x, y);
             let book = open();
             page(book);
-            assert_eq!(tap(book, 500, 700), PAGE);
+            assert_eq!(tap(book, 500, 400), PAGE);
             assert_eq!(tap(book, 750, 1340), PAGE);
             assert_eq!(tap(book, 944, 1124), PAGE);
             assert!(!settings.exists());
@@ -1055,9 +1055,9 @@ mod tests {
         let counting = folder.0.join("counting");
         // What the menu says about the pages, as the pixels of its left third.
         let words = |book| unsafe {
-            assert_eq!(treader_touch(book, 500, 700, 500, 700), PAGE);
+            assert_eq!(treader_touch(book, 500, 400, 500, 400), PAGE);
             let menu = page(book);
-            assert_eq!(treader_touch(book, 500, 700, 500, 700), FLASH);
+            assert_eq!(treader_touch(book, 500, 400, 500, 400), FLASH);
             let rows = menu.chunks(1072).skip(990).take(50);
             rows.flat_map(|row| &row[..360])
                 .copied()
@@ -1215,11 +1215,11 @@ mod tests {
                     assert!(!folder.0.join("opening").exists());
 
                     // The first touch, the menu, and a turn back and forth.
-                    assert_eq!(tap(book, (500, 700)), FLASH, "{name} {opening}");
+                    assert_eq!(tap(book, (500, 400)), FLASH, "{name} {opening}");
                     assert!(page(book) == before, "{name} {opening}");
-                    let menu = shown(book, tap(book, (500, 700)));
+                    let menu = shown(book, tap(book, (500, 400)));
                     assert!(menu.is_some_and(|menu| menu != before), "{name} {opening}");
-                    assert_eq!(tap(book, (500, 700)), FLASH);
+                    assert_eq!(tap(book, (500, 400)), FLASH);
                     prepare(book);
                     assert!(shown(book, previous(book)).is_some_and(|page| page != before));
                     prepare(book);
@@ -1237,7 +1237,7 @@ mod tests {
                 let book = folder.open(&epub.path);
                 prepare(book);
                 assert!(shown(book, next(book)) == Some(before.clone()), "{name}");
-                for at in [(500, 700), (321, 1340), (250, 1222), (870, 1340)] {
+                for at in [(500, 400), (321, 1340), (250, 1222), (870, 1340)] {
                     assert_eq!(tap(book, at), PAGE, "{name} {at:?}");
                 }
                 let past = shown(book, tap(book, (500, 150)));
@@ -1308,7 +1308,7 @@ mod tests {
             prepare(book);
             assert!(!log.exists());
             // The menu, "Settings", and minus for the size until it is one.
-            assert_eq!(tap(book, (500, 700)), PAGE);
+            assert_eq!(tap(book, (500, 400)), PAGE);
             assert_eq!(tap(book, (750, 1340)), PAGE);
             let minus = (504, 1124);
             let mut sheet = page(book);
@@ -1323,9 +1323,9 @@ mod tests {
             let plain = page(book);
             assert!(plain != sheet);
             // The menu opens and closes as ever.
-            assert_eq!(tap(book, (500, 700)), PAGE);
+            assert_eq!(tap(book, (500, 400)), PAGE);
             assert!(page(book) != plain);
-            assert_eq!(tap(book, (500, 700)), FLASH);
+            assert_eq!(tap(book, (500, 400)), FLASH);
             assert!(page(book) == plain);
             leave(book);
 
@@ -1509,7 +1509,7 @@ mod tests {
             page(book);
             // The menu, "Settings", the name of the font, and in the list the
             // fourth font, after the three built-in ones.
-            assert_eq!(tap(book, (500, 700)), PAGE);
+            assert_eq!(tap(book, (500, 400)), PAGE);
             assert_eq!(tap(book, (750, 1340)), PAGE);
             assert_eq!(tap(book, (724, 1340)), PAGE);
             assert_eq!(tap(book, (500, 414)), FLASH);

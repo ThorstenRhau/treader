@@ -250,49 +250,53 @@ the percent, the pages left in the chapter and the time of this reading session.
 **Touch.** What a touch means is decided in this order:
 
 1. If something lies over the page, the touch is for that.
-2. A swipe to the side turns the page. One up or down does nothing, unless it
-   is a [slide along an edge](#light-at-the-edges).
+2. A swipe to the side turns the page. One that is upright does nothing, unless
+   it is a [slide along an edge](#light-at-the-edges). On a page with nothing
+   over it, a move is upright only if it goes more than twice as far up or down
+   as to the side, about 63 degrees from horizontal (`is_upright` in
+   `engine/src/light.rs`). A swipe is a move of 100 px (8.5 mm) or more either
+   way (`SHORTEST_SWIPE` in `engine/src/session.rs`). In the bottom two thirds
+   of the screen, 40 px (3.4 mm) to the side are enough for a move that is not
+   upright (`SHORTEST_SHORT_SWIPE`).
 3. A tap in the top right corner sets or removes a [bookmark](#bookmarks), also
    on a link there.
 4. A tap on a link follows it, or shows its note.
-5. Any other tap in the top half of the screen opens the menu, also at the very
-   top, and on a link that leads nowhere or to the same page. In the lower half
-   it does nothing: nothing is drawn or written.
+5. Any other tap in the top third of the screen opens the menu, also at the very
+   top, and on a link that leads nowhere or to the same page. In the bottom two
+   thirds it does nothing: nothing is drawn or written.
+
+With a panel over the page, every swipe still needs 100 px, and one is upright
+from 45 degrees. A short move over a button stays a tap, and a slanted one still
+turns the screens of a list.
 
 On 2026-12-29, after reading on the Clara, the user reported that swipes to
 change the page often opened the menu by mistake and sometimes changed the
 warmth. The user proposed that only a tap in the top half of the screen opens
-the menu, since most page swipes are in the bottom half, and that a light or
-warmth slide needs a somewhat longer first distance. So only the top half opens
-the menu, and a [slide](#light-at-the-edges) starts later. A page swipe that is too short to be
-one, under 100 px (8.5 mm) both ways (`SHORTEST_SWIPE` in
-`engine/src/session.rs`), is a tap, which in the lower half now does nothing, so
-it takes another swipe. Both changes are checked on the Mac. On the Clara the
-user [reported](devices.md#treader-on-the-clara) on 2026-12-29 that the menu
-rule works **[T]**, and the later slide is not tried there **[U]**.
+the menu, and that a light or warmth slide needs a somewhat longer first
+distance. Both were built that day, and on the Clara the user
+[reported](devices.md#treader-on-the-clara) that the menu rule works **[T]**.
 
-Two more things follow from the rule. On a page whose whole top half is working
-links or note marks, the menu opens only after turning the page. And a move of
-100 to 199 px up or down along an edge does nothing: no tap, no page turn and no
-bookmark from the corner.
+On 2027-01-01 the user reported that swipes still sometimes did nothing, and
+sometimes changed the brightness or the warmth. Then the limit between sideways
+and upright was 45 degrees, so a steep swipe was upright: in the middle of the
+page it did nothing, and from an edge it was a slide. A swipe under 100 px was a
+tap, which below the menu's area does nothing. The user approved the same day
+the limit of 2 to 1, the 40 px and the menu in the top third only. These are not
+tried on a device yet **[U]**.
 
-**A shorter swipe was considered and is not decided.** The 100 px come from the
-prototype (commit `5ff0f33` of 2026-12-27), whose comment says "About 8 mm,
-further than a finger slips during a tap". No finger slip has been measured, so
-it is a judgment. The idea is to count a sideways move of 40 px or more as a
-swipe.
+The 40 px apply only to the bare page below the top third, where a tap does
+nothing except on a link. Elsewhere a slipped tap on a small target (a link, a
+button of a panel, the bookmark corner) would turn the page or close the panel.
+The accepted cost: a tap on a link or a note mark there that slips 40 px to the
+side turns the page. A long press is given up after 30 px (`holdReach` in
+`kobo/plugin/plugin.cpp`), so a hold that drifts 40 px to the side also turns
+the page on release, and so does a resting thumb that rolls that far. No finger
+slip has been measured.
 
-- Applied everywhere, a slipped tap on a small target (a note mark, a link, a
-  button of a panel, the bookmark corner) would turn the page or close the
-  panel. A hold that drifts 40 px would turn the page on release, since the
-  plugin already gives up the long press after 30 px (`holdReach` in
-  `kobo/plugin/plugin.cpp`). A resting thumb that rolls would turn the page.
-- A narrow version has little risk: the shorter distance only on the bare page
-  and only in the lower half, where a tap now does nothing except on a link.
-
-The agent's recommendation was the narrow version, to be decided after the user
-has tried the new touch rule. No report on short swipes has come yet. It is open
-in [issue 3](https://github.com/ThorstenRhau/treader/issues/3).
+Two more things follow from the rules. On a page whose whole top third is
+working links or note marks, the menu opens only after turning the page. And an
+upright move of 100 to 199 px along an edge does nothing: no tap, no page turn
+and no bookmark from the corner.
 
 **The menu, number pad, contents, bookmarks, search and notes** lie over the
 page. On 2026-12-28 the menu opened and worked on the Clara, typing on the number
@@ -788,13 +792,16 @@ it looks and works well, without ghosting **[T]**.
   it mostly makes the light colder.
 - It starts at any moment at which a finger that came down in an edge is down,
   200 px (17 mm, twice as far as a swipe) or more up or down from where it came
-  down, and more so than sideways. It was 100 px until 2026-12-29, when page
-  swipes [sometimes changed the warmth](#3-position-page-numbers-chapters).
-  From then on that finger belongs to the light until it leaves, also outside
-  the edge and if it comes back.
+  down, and more than twice as far that way as to the side. Once the slide has
+  started, that finger belongs to the light until it leaves, also outside the
+  edge and if it comes back.
+- The 200 px were 100 px until 2026-12-29. Until 2027-01-01 a slide only had to
+  go further up or down than to the side, and page swipes
+  [still changed the light](#3-position-page-numbers-chapters). The limit of 2
+  to 1 is not tried on a device yet **[U]**.
 - Meanwhile another finger does what it always does, but starts no second
   slide. So a thumb that holds the reader and moves that far on an edge changes
-  the light, and the other hand still turns pages and, in the top half, opens
+  the light, and the other hand still turns pages and, in the top third, opens
   the menu. A slide that has started goes on under a menu that is opened this
   way.
 - The light counts from where the slide starts, not from where the finger came
@@ -1917,8 +1924,7 @@ Not built:
   takes: only a book that is made for it has such a style sheet, and no report
   of one in an EPUB was found.
 
-Not decided: a [shorter swipe](#3-position-page-numbers-chapters) and the
-[tile](#pocketbook) on a PocketBook.
+Not decided: the [tile](#pocketbook) on a PocketBook.
 
 Not measured:
 
@@ -2305,7 +2311,8 @@ Settled on 2026-12-27:
     which the page does not show. Since 2026-12-28 the menu does.
 11. The menu shows the page number, the percent and the session time.
 12. A swipe turns the page, and a tap opens the menu, unless it is on a link.
-    Since 2026-12-29 only a tap in the top half does.
+    Since 2026-12-29 only a tap in the top half did, and since 2027-01-01 only one
+    in the top third does.
 13. The gate is passed, with the text rated about the same as in the other
     readers instead of better on three passages
     ([the gate](history.md#the-prototype-and-the-gate)).
@@ -2359,7 +2366,8 @@ Settled on 2026-12-29:
 
 1. Only a tap in the top half of the screen opens the menu, and a slide along an
    edge needs a longer move to start, to keep page swipes from doing either
-   ([touch](#3-position-page-numbers-chapters)). The start at 200 px is our
+   ([touch](#3-position-page-numbers-chapters)). Since 2027-01-01 it is the top
+   third. The start at 200 px is our
    choice for the somewhat longer distance, and not yet confirmed.
 2. A book that was never opened opens at the start of reading that it names
    ([position](#3-position-page-numbers-chapters)). A start after more than

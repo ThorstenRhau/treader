@@ -10,6 +10,13 @@ const SHORTEST_SLIDE: i32 = 200;
 const WARMEST: i32 = 1500;
 const COLDEST: i32 = 6400;
 
+/// Whether a move on a page without a panel goes up or down and not sideways:
+/// more than twice as far, about 63 degrees from horizontal. `right` and `down`
+/// are distances. A swipe and a slide must agree on it.
+pub(crate) fn is_upright(right: i32, down: i32) -> bool {
+    down > 2 * right
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Light {
     /// In percent. 0 is off.
@@ -22,7 +29,7 @@ impl Light {
     /// What a finger that is still down changes, if anything.
     pub fn of(width: i32, from: (i32, i32), to: (i32, i32)) -> Option<Self> {
         let (right, down) = ((to.0 - from.0).abs(), (to.1 - from.1).abs());
-        if down < SHORTEST_SLIDE || down <= right {
+        if down < SHORTEST_SLIDE || !is_upright(right, down) {
             return None;
         }
         let edge = width * EDGE / 100;
@@ -87,6 +94,16 @@ mod tests {
             for way in [-1, 1] {
                 assert_eq!(of((x, 700), (x, 700 + way * 199)), None);
                 assert_eq!(of((x, 700), (x, 700 + way * 200)), Some(light));
+            }
+        }
+    }
+
+    #[test]
+    fn a_slide_goes_more_than_twice_as_far_up_or_down_as_to_the_side() {
+        for (x, light) in [(20, Light::Brightness), (1060, Light::Warmth)] {
+            for (side, way) in [(-1, -1), (-1, 1), (1, -1), (1, 1)] {
+                assert_eq!(of((x, 700), (x + side * 99, 700 + way * 200)), Some(light));
+                assert_eq!(of((x, 700), (x + side * 100, 700 + way * 200)), None);
             }
         }
     }

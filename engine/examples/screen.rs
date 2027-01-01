@@ -6,7 +6,7 @@
 //! ```
 //!
 //! Pages count from 1 through the whole book. A touch is a tap at a place in
-//! pixels, such as `500,700`, or `next` or `previous` for a swipe. The same
+//! pixels, such as `500,300`, or `next` or `previous` for a swipe. The same
 //! variables as in `render` replace the default settings, and the touches can
 //! change them. With `TREADER_UNCOUNTED`, the pages are not counted after the
 //! book is opened.

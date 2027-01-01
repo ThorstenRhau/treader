@@ -43,13 +43,13 @@ A touch screen that reacts to every touch gets in the way of reading. I often
 opened a menu when I only meant to turn the page. So each part of tReader's
 screen has one job.
 
-- The lower half of the page is for turning pages. A swipe turns the page,
-  and a tap there does nothing, unless it is on a link.
-- A tap in the top half opens the menu. A tap on the page above the menu, or a
+- The bottom two thirds of the page are for turning pages. A swipe turns the
+  page, also a short one, and a tap there does nothing, unless it is on a link.
+- A tap in the top third opens the menu. A tap on the page above the menu, or a
   swipe, closes it again.
 - A tap in the top right corner sets a bookmark, and another tap removes it.
 - The left and right edges of the page are for the light. Slide a finger up
-  or down along one of them.
+  or down along one of them, fairly straight. A slanted swipe turns the page.
 
 ## What tReader does
 

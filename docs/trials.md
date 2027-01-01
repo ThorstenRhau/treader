@@ -66,19 +66,36 @@ is not recorded, so they stay for a new version.
    the gray and of the bar.
 6. Tap **Back** in the menu. It must show the page where you began.
 
+### Swipes and the menu, to try
+
+The rules of 2027-01-01 are checked on the Mac and untried on a device. Open a
+book and turn a few pages first.
+
+1. In the bottom two thirds, swipe slanted, about halfway between sideways and
+   up, both ways. Each swipe must turn the page.
+2. There, make short swipes of about 5 mm to the side. Each must turn the page.
+3. Tap there ten times as you would to rest or to follow a link. Note every time
+   the page turns by mistake, also when a tap on a link or a note mark does.
+4. Tap just above and just below a third of the way down. Only above must the
+   menu open.
+5. Swipe along each edge as you do while reading. Note whether the light
+   changes. Then slide straight up and down: it must change.
+6. Open the menu, then the contents. Tap with a finger that slips a little: it
+   must count as a tap. A swipe up or down must turn a long list.
+
 ### Light, to try
 
 The slide and the box with the value work on the Clara (2026-12-28). The steps
 below check the rest. Of two changes of 2026-12-29, opening the menu from the
-top half only works on the Clara (2026-12-29), and the later start of the slide
-is untried there. Before the steps, write down the brightness, the colour
+top half worked on the Clara (2026-12-29), and the later start of the slide is
+untried there. Before the steps, write down the brightness, the colour
 temperature and whether the automatic temperature is on, all from Kobo's light
 popup. Open a book and close it, so that your place is saved. Then try in this
 order, and stop at the first fault. The
 [way back](../kobo/package/README.md#light) is in the guide.
 
 1. Open a book, turn a page, and open the menu with a tap in each edge, in the
-   top half and below the top right corner of the bookmarks. This shows that
+   top third and below the top right corner of the bookmarks. This shows that
    nothing old is broken, and calls no new function of Kobo's.
 2. Left edge: slide up about 3 cm and hold still for 5 s, without lifting. The
    light must get brighter. A crash or no change here is a fault in setting the
@@ -211,7 +228,7 @@ Then try these:
    turns one page, which button goes forward, and whether the screen flashes at
    the sixth turn. Then hold a page button for three seconds and say how far
    the book moves.
-4. Tap the top half of the page for the menu. Try the contents, a note, a link
+4. Tap the top third of the page for the menu. Try the contents, a note, a link
    and Back, a bookmark (a tap in the top right corner), Text and Layout. Look
    whether each opens, fits the screen and closes.
 5. Leave the reader alone for two minutes, then swipe. Look whether it is the

@@ -1,5 +1,5 @@
 //! What a tap does: it sets a bookmark in the top right corner, follows a link,
-//! or in the top half opens the menu and what is behind it. All of the latter
+//! or in the top third opens the menu and what is behind it. All of the latter
 //! lies over the page, and the place in the book is always that of the page.
 //! `search` has the part for the search.
 
@@ -69,8 +69,8 @@ impl Session {
             let note = self.reader.draw_note(note);
             return self.show(Panel::Note(note, link));
         }
-        // Page swipes start in the lower half, and a short one is a tap.
-        let is_top = y < i32::from(self.reader.settings().screen.height) / 2;
+        // Page swipes start below the top third, so a tap there opens nothing.
+        let is_top = self.is_in_top_third(y);
         match link.map_or(Answer::Nothing, |link| self.follow(&link)) {
             // Also for a link that leads to this page or nowhere.
             Answer::Nothing if is_top => self.show(Panel::Menu(self.menu())),
@@ -450,19 +450,19 @@ mod tests {
         }
     }
 
-    /// In the text of the lower half, away from any link.
+    /// In the text of the bottom two thirds, away from any link.
     const LOWER: (i32, i32) = (500, 900);
 
     #[test]
-    fn only_a_tap_in_the_top_half_opens_the_menu() {
+    fn only_a_tap_in_the_top_third_opens_the_menu() {
         let test = Test::new(&[&text(90)]);
         let mut session = open(&test);
         // The screen is 1448 px high.
-        assert_eq!(session.tap_at((500, 724)), Answer::Nothing);
+        assert_eq!(session.tap_at((500, 482)), Answer::Nothing);
         assert!(session.panel.is_none());
-        assert_eq!(session.tap_at((500, 723)), Answer::Page);
+        assert_eq!(session.tap_at((500, 481)), Answer::Page);
         assert!(session.panel.is_some());
-        // With the menu open, the page above it closes it in either half.
+        // With the menu open, the page above it closes it also lower down.
         assert_eq!(session.tap_at((500, 800)), Answer::Flash);
         assert!(session.panel.is_none());
         // The corner of the bookmarks is no menu.
@@ -471,7 +471,7 @@ mod tests {
     }
 
     #[test]
-    fn a_tap_in_the_lower_half_does_nothing() {
+    fn a_tap_in_the_bottom_two_thirds_does_nothing() {
         let test = Test::new(&[&text(90)]);
         let mut session = open(&test);
         test.keep_choices(&mut session);
@@ -489,21 +489,21 @@ mod tests {
     }
 
     #[test]
-    fn the_top_half_is_that_of_the_screen_it_has() {
+    fn the_top_third_is_that_of_the_screen_it_has() {
         let test = Test::new(&[&text(9)]);
         let mut settings = Settings::default();
         (settings.screen.width, settings.screen.height) = (400, 300);
         let mut session = test.open_as_is(settings).unwrap();
-        assert_eq!(session.tap_at((200, 150)), Answer::Nothing);
-        assert_eq!(session.tap_at((200, 149)), Answer::Page);
+        assert_eq!(session.tap_at((200, 100)), Answer::Nothing);
+        assert_eq!(session.tap_at((200, 99)), Answer::Page);
         assert!(session.panel.is_some());
     }
 
     #[test]
-    fn a_short_swipe_is_a_tap_of_its_half() {
+    fn a_move_too_short_for_a_swipe_is_a_tap() {
         let test = Test::new(&[&text(90)]);
         let mut session = open(&test);
-        let lower = session.swipe((LOWER, (LOWER.0 - 99, LOWER.1)));
+        let lower = session.swipe((LOWER, (LOWER.0 - 39, LOWER.1)));
         assert_eq!(lower, Answer::Nothing);
         assert!(session.panel.is_none());
         let upper = session.swipe((OUTSIDE, (OUTSIDE.0 - 99, OUTSIDE.1)));
@@ -512,36 +512,62 @@ mod tests {
     }
 
     #[test]
-    fn a_link_in_the_lower_half_is_followed_and_a_dead_one_does_nothing() {
+    fn a_link_in_the_bottom_two_thirds_is_followed_and_a_dead_one_does_nothing() {
         for (target, answer, item) in [("1#x", Answer::Page, 1), ("gone", Answer::Nothing, 0)] {
             let link = linked(target).replace("<html><body>", "");
             let file = text(9).replace("</body></html>", &link);
             let test = Test::new(&[&file, &anchored("x")]);
             let mut session = open(&test);
-            let y = (724..1448)
+            let y = (482..1448)
                 .step_by(10)
                 .find(|&y| session.link_at(100, y).is_some());
-            let at = (100, i32::from(y.expect("a link in the lower half")));
+            let at = (100, i32::from(y.expect("a link in the bottom two thirds")));
             assert_eq!(session.tap_at(at), answer);
             assert!(session.panel.is_none() && session.item() == item);
         }
     }
 
     #[test]
-    fn a_note_in_the_lower_half_is_shown() {
+    fn a_note_in_the_bottom_two_thirds_is_shown() {
         let mark = linked("1#n").replace(">go<", "><sup>1</sup><");
         let mark = mark.replace("<html><body>", "");
         let file = text(9).replace("</body></html>", &mark);
         let notes = "<html><body><p id='n'>The miller knew it.</p></body></html>";
         let test = Test::new(&[&file, notes]);
         let mut session = open(&test);
-        let mut points = (724..1448)
+        let mut points = (482..1448)
             .step_by(10)
             .flat_map(|y| (40..200).step_by(10).map(move |x| (x, y)));
         let at = points.find(|&(x, y)| session.link_at(x, y).is_some());
-        let (x, y) = at.expect("a note mark in the lower half");
+        let (x, y) = at.expect("a note mark in the bottom two thirds");
         assert_eq!(session.tap_at((x.into(), y.into())), Answer::Page);
         assert!(matches!(session.panel, Some(Panel::Note(..))));
+    }
+
+    #[test]
+    fn a_short_move_in_a_panel_is_still_a_tap() {
+        let test = Test::new(&[&chapters(&[4; 30])]);
+        let mut session = open(&test);
+        session.work(&mut || false);
+        session.tap_at(OUTSIDE);
+        // On the bare page this would turn it. In the menu it hits a button.
+        let (x, y) = CONTENTS;
+        assert_eq!(session.swipe((CONTENTS, (x + 99, y))), Answer::Page);
+        assert!(matches!(session.panel, Some(Panel::Contents(_))));
+    }
+
+    #[test]
+    fn a_50_degree_move_in_a_list_is_upright() {
+        let test = Test::new(&[&chapters(&[4; 30])]);
+        let mut session = open(&test);
+        session.work(&mut || false);
+        session.tap_at(OUTSIDE);
+        session.tap_at(CONTENTS);
+        let first = session.page().to_vec();
+        // Up and to the right: the next screen. Sideways it would be the one
+        // before, and there is none.
+        assert_eq!(session.swipe(((300, 900), (500, 662))), Answer::Page);
+        assert!(session.page() != first);
     }
 
     #[test]
@@ -1690,7 +1716,7 @@ mod tests {
         (settings.screen.width, settings.screen.height) = (788, 1576);
         let mut session = test.open_as_is(settings).unwrap();
         session.work(&mut || false);
-        session.tap_at((400, 600));
+        session.tap_at((400, 300));
         session.tap_at((70, 1460));
         assert!(matches!(session.panel, Some(Panel::Contents(_))));
         let first = session.page().to_vec();

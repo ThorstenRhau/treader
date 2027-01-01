@@ -71,7 +71,9 @@ installs a newer version.
 
 ## Reading
 
-- **Swipe left or right** to turn the page.
+- **Swipe left or right** to turn the page. The swipe may be slanted. In the
+  bottom two thirds of the screen a short one, about 4 mm to the side, is
+  enough.
 - **Tap the top right corner** to set a bookmark on the page. A black folded
   corner shows it, and another tap there removes it.
 - **Slide up or down along an edge** to change the [light](#light): the left edge
@@ -81,9 +83,9 @@ installs a newer version.
 - **Tap a link** to follow it. The number of a footnote shows the note over the
   lower part of the page, and another tap closes it. If a note is too long for
   that, a button takes you to it.
-- **Tap anywhere else in the top half** to open the menu. Anywhere else in the
-  lower half, a tap does nothing. A tap on the page above the menu, or a swipe,
-  closes it.
+- **Tap anywhere else in the top third** to open the menu. Anywhere else in the
+  bottom two thirds, a tap does nothing. A tap on the page above the menu, or a
+  swipe, closes it.
 
 The menu shows the chapter and the pages left in it, the page, how far you are
 in the book, and how long you have read since you opened it, without the time
@@ -167,7 +169,7 @@ switched off or stands aside.
 
 ## Text and Layout
 
-Tap the top half of a page to open the menu, and tap **Settings**. A panel with
+Tap the top third of a page to open the menu, and tap **Settings**. A panel with
 the tabs **Text** and **Layout** opens at the bottom, and the page above it shows
 each change at once. The minus sign lowers a number and the plus sign raises it.
 **Done**, a tap on the page or a swipe closes the panel.
@@ -242,7 +244,8 @@ listed in `.adds/treader/book-fonts`.
 
 Put a finger near the left or the right edge of the page, about 1 cm wide, and
 slide it up or down. On the left, up is brighter. On the right, up is warmer. The
-light starts to change after about 17 mm, twice as far as a swipe, to keep a
+light starts to change after about 17 mm, twice as far as a swipe, and only if
+the finger goes more than twice as far up or down as to the side. Both keep a
 page swipe from changing it. From there, the height of the screen would be the
 whole range, so to go from one end to the other can take two slides. The light
 changes while you slide, and the Clara keeps it when you lift your finger, or

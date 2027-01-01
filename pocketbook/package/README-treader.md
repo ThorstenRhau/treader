@@ -116,12 +116,13 @@ Restart the reader after each.
 
 ## Reading
 
-- **Swipe left or right**, or press a page button, to turn the page.
+- **Swipe left or right**, or press a page button, to turn the page. The swipe
+  may be slanted. In the bottom two thirds of the screen a short one is enough.
 - **Tap the top right corner** to set a bookmark on the page. Another tap there
   removes it.
 - **Tap a link** to follow it. The number of a footnote shows the note over the
   lower part of the page.
-- **Tap anywhere else in the top half** to open the menu. A tap on the page above
+- **Tap anywhere else in the top third** to open the menu. A tap on the page above
   the menu, or a swipe, closes it.
 - **Slide along an edge** for the light, and **press long on a word** for its
   definition, see below.
@@ -163,7 +164,8 @@ of 100, so page 37 of 100 means 37 percent. If the library shows nothing, look f
 `no progress in the library` in `last-error.log`, see [Get help](#get-help).
 
 A finger that slides up or down along the left edge of the page changes the
-brightness of the light, and along the right edge its warmth. This works on the
+brightness of the light, and along the right edge its warmth. Slide fairly
+straight: a slanted swipe turns the page. This works on the
 Q and the Era Lite. It switches the automatic brightness or warmth
 off, and tReader does not switch it on again.
 

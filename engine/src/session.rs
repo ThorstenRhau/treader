@@ -1,7 +1,7 @@
 //! One book as the user reads it: it opens at its saved place or, if it has
 //! none, at its start of reading, swipes turn its pages, and a tap sets or
 //! removes a bookmark in the top right corner, follows a link or, in the top
-//! half, opens the menu.
+//! third, opens the menu.
 
 mod bookmarks;
 mod panels;
@@ -16,7 +16,7 @@ use crate::chapters::Chapter;
 use crate::choices::Choices;
 use crate::draw::GrayImage;
 use crate::layout::{Area, PageLink};
-use crate::light::Light;
+use crate::light::{self, Light};
 use crate::places::Bookmark;
 use crate::reader::{Place, Reader, Status, Turn};
 use crate::settings::Settings;
@@ -28,6 +28,9 @@ use search::Results;
 
 /// About 8 mm at 300 dpi, further than a finger slips during a tap.
 const SHORTEST_SWIPE: i32 = 100;
+/// How far to the side is enough on a page without a panel, below the top
+/// third, where a tap only follows a link.
+const SHORTEST_SHORT_SWIPE: i32 = 40;
 /// The first choice in the list of fonts, for a book that carries fonts.
 pub const BOOK_FONTS: &str = "Book\u{2019}s fonts";
 
@@ -230,7 +233,36 @@ impl Session {
     /// A finger came down and left, at places in pixels from the top left
     /// corner of the screen.
     pub fn touch(&mut self, from: (i32, i32), to: (i32, i32)) -> Result<Answer, Error> {
-        self.act(gesture(from, to))
+        self.act(self.gesture(from, to))
+    }
+
+    fn gesture(&self, from: (i32, i32), to: (i32, i32)) -> Gesture {
+        let (right, down) = (to.0 - from.0, to.1 - from.1);
+        let bare = self.panel.is_none();
+        let is_upright = match bare {
+            true => light::is_upright(right.abs(), down.abs()),
+            false => down.abs() >= right.abs(),
+        };
+        let is_short_swipe = bare
+            && !self.is_in_top_third(from.1)
+            && right.abs() >= SHORTEST_SHORT_SWIPE
+            && !is_upright;
+        if right.abs().max(down.abs()) < SHORTEST_SWIPE && !is_short_swipe {
+            return Gesture::Tap(from);
+        }
+        let turn = |moved| match moved < 0 {
+            true => Turn::Next,
+            false => Turn::Previous,
+        };
+        match is_upright {
+            false => Gesture::Swipe(turn(right)),
+            true => Gesture::Upright(turn(down)),
+        }
+    }
+
+    /// Where a tap on a page opens the menu.
+    fn is_in_top_third(&self, y: i32) -> bool {
+        y < i32::from(self.reader.settings().screen.height) / 3
     }
 
     /// A page button does what a swipe in its direction does, in every state.
@@ -552,21 +584,6 @@ fn book_fonts_file(places: &Path) -> PathBuf {
     places.with_file_name("book-fonts")
 }
 
-fn gesture(from: (i32, i32), to: (i32, i32)) -> Gesture {
-    let (right, down) = (to.0 - from.0, to.1 - from.1);
-    if right.abs().max(down.abs()) < SHORTEST_SWIPE {
-        return Gesture::Tap(from);
-    }
-    let turn = |moved| match moved < 0 {
-        true => Turn::Next,
-        false => Turn::Previous,
-    };
-    match right.abs() > down.abs() {
-        true => Gesture::Swipe(turn(right)),
-        false => Gesture::Upright(turn(down)),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -579,8 +596,8 @@ mod tests {
 
     pub const NEXT: ((i32, i32), (i32, i32)) = ((300, 200), (100, 210));
     pub const PREVIOUS: ((i32, i32), (i32, i32)) = ((100, 200), (300, 210));
-    /// In the text, away from any link, in the top half and above every panel.
-    pub const OUTSIDE: (i32, i32) = (500, 600);
+    /// In the text, away from any link, in the top third and above every panel.
+    pub const OUTSIDE: (i32, i32) = (500, 300);
     /// In the menu.
     pub const BACK: (i32, i32) = (536, 1214);
     pub const CONTENTS: (i32, i32) = (107, 1340);
@@ -744,7 +761,7 @@ mod tests {
         let test = Test::new(&[&text(9)]);
         let mut session = test.open().unwrap();
         let at = on_a_word(&mut session);
-        session.touch((200, 100), (200, 100)).unwrap(); // Opens the menu.
+        session.touch((200, 50), (200, 50)).unwrap(); // Opens the menu.
         assert_eq!(session.word(at).unwrap(), None);
     }
 
@@ -754,7 +771,7 @@ mod tests {
         let mut session = test.open().unwrap();
         let (from, to) = ((10, 100), (10, 300));
         assert_eq!(session.light(from, to), Some(Light::Brightness));
-        session.touch(from, from).unwrap(); // Opens the menu.
+        session.touch((10, 50), (10, 50)).unwrap(); // Opens the menu.
         assert_eq!(session.light(from, to), None);
     }
 
@@ -769,6 +786,109 @@ mod tests {
         assert_eq!(session.light(from, to), None);
         assert_eq!(session.touch(from, to).unwrap(), Answer::Page);
         assert!(session.page() != page);
+    }
+
+    #[test]
+    fn a_steep_swipe_from_the_right_edge_turns_and_is_no_light() {
+        let test = Test::new(&[&text(90)]);
+        let mut session = open(&test);
+        let page = session.page().to_vec();
+        // 300 px at about 50 degrees from horizontal.
+        let from = (1060, 700);
+        for step in 0..=30 {
+            let on_the_way = (from.0 - 193 * step / 30, from.1 - 230 * step / 30);
+            assert_eq!(session.light(from, on_the_way), None, "{step}");
+        }
+        assert_eq!(session.touch(from, (867, 470)).unwrap(), Answer::Page);
+        assert!(session.page() != page);
+    }
+
+    /// What a move from a point of the first page or the second does.
+    fn moved(session: &mut Session, from: (i32, i32), by: (i32, i32)) -> &'static str {
+        let before = session.place();
+        session.touch(from, (from.0 + by.0, from.1 + by.1)).unwrap();
+        let after = session.place();
+        let menu = session.panel.take().is_some();
+        match (after.cmp(&before), menu) {
+            (std::cmp::Ordering::Greater, false) => "next",
+            (std::cmp::Ordering::Less, false) => "previous",
+            (std::cmp::Ordering::Equal, true) => "menu",
+            (std::cmp::Ordering::Equal, false) => "nothing",
+            _ => panic!("a turn and a menu"),
+        }
+    }
+
+    /// In the text of the second page, in the bottom two thirds.
+    fn on_the_second_page(test: &Test) -> Session {
+        let mut session = open(test);
+        session.swipe(NEXT);
+        session
+    }
+
+    #[test]
+    fn a_swipe_is_upright_only_from_more_than_2_to_1() {
+        let test = Test::new(&[&text(900)]);
+        let mut session = on_the_second_page(&test);
+        for down in [-200, 200] {
+            for (right, turned) in [(-100, "next"), (100, "previous")] {
+                assert_eq!(moved(&mut session, (500, 900), (right, down)), turned);
+            }
+            for right in [-100, 100] {
+                let steeper = (right, down + down.signum());
+                assert_eq!(moved(&mut session, (500, 900), steeper), "nothing");
+            }
+        }
+    }
+
+    #[test]
+    fn a_short_swipe_turns_from_40_px_to_the_side() {
+        let test = Test::new(&[&text(900)]);
+        let mut session = on_the_second_page(&test);
+        for (way, turned) in [(-1, "next"), (1, "previous")] {
+            let mut moved = |right, down| moved(&mut session, (500, 900), (way * right, down));
+            assert_eq!(moved(39, 0), "nothing");
+            assert_eq!(moved(40, 0), turned);
+            for down in [-1, 1] {
+                assert_eq!(moved(40, down * 80), turned);
+                assert_eq!(moved(40, down * 81), "nothing");
+                assert_eq!(moved(99, down * 99), turned);
+            }
+        }
+    }
+
+    #[test]
+    fn the_top_third_keeps_the_100_px_of_a_swipe() {
+        let test = Test::new(&[&text(900)]);
+        let mut session = on_the_second_page(&test);
+        // The screen is 1448 px high.
+        for (way, turned) in [(-1, "next"), (1, "previous")] {
+            assert_eq!(moved(&mut session, (500, 481), (way * 99, 0)), "menu");
+            assert_eq!(moved(&mut session, (500, 481), (way * 100, 0)), turned);
+            assert_eq!(moved(&mut session, (500, 482), (way * 40, 0)), turned);
+            // Where the finger came down counts, not where it left.
+            assert_eq!(moved(&mut session, (500, 481), (way * 40, 10)), "menu");
+            assert_eq!(moved(&mut session, (500, 482), (way * 40, -10)), turned);
+        }
+        // Where a tap sets a bookmark, 40 px are still a tap.
+        assert_eq!(session.touch((1000, 60), (960, 60)).unwrap(), Answer::Page);
+        assert!(session.is_marked());
+    }
+
+    #[test]
+    fn a_short_swipe_on_a_link_turns_the_page() {
+        let link = linked("2#x").replace("<html><body>", "");
+        let file = text(9).replace("</body></html>", &link);
+        // The last one is upright, so it stays a tap however far to the side.
+        for (right, down, item) in [(-39, 0, 2), (-40, 0, 1), (-40, 81, 2)] {
+            let test = Test::new(&[&file, &text(9), &anchored("x")]);
+            let mut session = open(&test);
+            let y = (482..1448)
+                .step_by(10)
+                .find(|&y| session.link_at(100, y).is_some());
+            let y = i32::from(y.expect("a link in the bottom two thirds"));
+            session.swipe(((100, y), (100 + right, y + down)));
+            assert_eq!(session.item(), item, "{right} {down}");
+        }
     }
 
     #[test]
@@ -1740,11 +1860,15 @@ mod tests {
     }
 
     #[test]
-    fn a_swipe_goes_mostly_sideways() {
-        let gesture = |to| gesture((500, 700), to);
+    fn a_swipe_in_a_panel_goes_mostly_sideways() {
+        let test = Test::new(&[&text(9)]);
+        let mut session = open(&test);
+        session.touch((500, 300), (500, 300)).unwrap(); // Opens the menu.
+        let gesture = |to| session.gesture((500, 700), to);
         assert_eq!(gesture((400, 700)), Gesture::Swipe(Turn::Next));
         assert_eq!(gesture((600, 780)), Gesture::Swipe(Turn::Previous));
         assert_eq!(gesture((401, 700)), Gesture::Tap((500, 700)));
+        assert_eq!(gesture((400, 800)), Gesture::Upright(Turn::Previous));
         assert_eq!(gesture((400, 850)), Gesture::Upright(Turn::Previous));
         assert_eq!(gesture((400, 550)), Gesture::Upright(Turn::Next));
     }

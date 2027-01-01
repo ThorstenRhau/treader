@@ -521,7 +521,7 @@ mod tests {
     const NEXT: Swipe = ((700, 700), (300, 710));
     const PREVIOUS: Swipe = ((300, 700), (700, 710));
     /// Taps: in the text, and on a button of the menu.
-    const TEXT: Swipe = ((500, 700), (500, 700));
+    const TEXT: Swipe = ((500, 400), (500, 400));
     const CLOSE_BOOK: Swipe = ((964, 1340), (964, 1340));
 
     const TURNED: [Action; 3] = [
@@ -546,7 +546,7 @@ mod tests {
     ];
     /// On the first word of the page.
     const WORD: (i32, i32) = (60, 48);
-    /// White space in the top half: the margin, where a tap opens the menu.
+    /// White space in the top third: the margin, where a tap opens the menu.
     const MARGIN: (i32, i32) = (500, 4);
 
     /// On the left edge: where a finger comes down, and where its slide starts.
@@ -757,7 +757,7 @@ mod tests {
     }
 
     #[test]
-    fn a_tap_in_the_lower_half_asks_for_nothing() {
+    fn a_tap_in_the_bottom_two_thirds_asks_for_nothing() {
         let test = Test::new();
         let mut host = test.rested();
         assert_eq!(swipe(&mut host, ((500, 900), (500, 900))), RELEASED);
@@ -1109,8 +1109,8 @@ mod tests {
     fn the_finger_of_a_slide_does_nothing_else_when_it_leaves() {
         // It would open the menu, turn the page or set a bookmark.
         for (down, up) in [
-            ((50, 700), (50, 700)),
-            ((1060, 700), (300, 700)),
+            ((50, 400), (50, 400)),
+            ((1060, 400), (300, 400)),
             ((1060, 20), (1060, 20)),
         ] {
             let test = Test::new();
@@ -1511,7 +1511,7 @@ mod tests {
     fn a_finger_that_leaves_before_350_ms_taps_or_swipes_as_before() {
         let test = Test::new();
         let mut host = test.rested();
-        // A tap on a word in the top half opens the menu.
+        // A tap on a word in the top third opens the menu.
         assert_eq!(swipe(&mut host, (WORD, WORD)), SWIPED);
         finish(&mut host);
         assert_eq!(host.handle(Event::Hold), [], "a timer that was on its way");
@@ -1656,7 +1656,7 @@ mod tests {
         assert_eq!(host.handle(Event::Key(Turn::Previous)), []);
         assert!(host.page() == first);
         // On the panel, then above it.
-        assert_eq!(swipe(&mut host, TEXT), RELEASED);
+        assert_eq!(swipe(&mut host, ((500, 700), (500, 700))), RELEASED);
         assert!(host.page() == first);
         finish(&mut host);
         let closed = swipe(&mut host, ((500, 300), (500, 300)));

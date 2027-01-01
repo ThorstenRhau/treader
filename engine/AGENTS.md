@@ -88,7 +88,7 @@ The engine has no Qt, Nickel or InkView types. Its modules are in `src/`.
   Both count from 0. Keep images of real books out of the repository.
 - `cargo run --release --example screen -- <book> <page> <image> [<touch>...]`
   opens a book as a device does, at a page counted from 1, and draws the screen
-  after touches such as `500,700` for a tap and `next` for a swipe. The image
+  after touches such as `500,300` for a tap and `next` for a swipe. The image
   must end in `.png`.
 - `cargo run --release --example search -- <book> <words>` measures a search
   through a book. It prints only counts and times.
