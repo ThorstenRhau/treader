@@ -2882,3 +2882,29 @@ done
 TREADER_LIBRARY="$LIBRARY" /usr/bin/time -l target/release/examples/library
 TREADER_LIBRARY="$LIBRARY" /usr/bin/time -l target/release/examples/layout
 ```
+
+## The dictionary and a real library, 2027-01-01
+
+How much of the English books of the user's library two releases of
+[the dictionary](dictionary.md) cover, counted on the Mac with a script that was
+not kept. The library was read under
+[a sandbox that refuses writes](#limits-against-hostile-books-2026-12-30)
+**[T]**. A word counts as found if it is a headword or a form, with the case of
+ASCII folded, as tReader looks it up. Words of one letter are not counted.
+
+| Of the running words in small letters | v1.2.0 | v1.5.0 |
+| ------------------------------------- | -----: | -----: |
+| Not found                             | 0.264% | 0.257% |
+
+What v1.5.0 does not find:
+
+- Words that authors made up, mostly in science fiction and fantasy. Common
+  words of these genres are there: of 60 chosen by hand, 59 were found.
+- Names. Of the running words that are only ever written with a capital, 28%
+  are not found. That count includes some errors of the books.
+- Speech with a dropped "g", such as "lookin": 5% of the missing words in small
+  letters.
+- One word of a phrase that is a headword only as a whole, such as "versa" of
+  "vice versa": 5% of the missing words in small letters.
+- Halves of words that a scan divided, such as "tive", and foreign words. These
+  need no entry.

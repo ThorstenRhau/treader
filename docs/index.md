@@ -12,6 +12,8 @@
 - [Devices](devices.md): hardware, firmware, build targets, the loader problem
   on the Clara, how to run a program, draw on the panel and read the touch
   panel there, the PocketBooks, and the state of CI.
+- [The dictionary](dictionary.md): where it comes from, how to update or build it,
+  what tReader needs from a changed one, and why it is not combined with others.
 - [Built-in fonts](fonts.md): where they come from, with checksums.
 - [Measurements](measurements.md): the limits as they stand, speed on the Clara
   and the Mac, the speed and text flow defaults of other readers, checks of the
