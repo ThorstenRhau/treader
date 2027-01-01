@@ -347,6 +347,15 @@ ran on them. The launchers were already those of the tag, `broken.epub` was not
 copied, and `last-error.log` had no line since 2026-12-29 on either. The user
 found that `v0.3.3` works on both. The drives were not read after that.
 
+On 2027-01-01 the program of the tag `v0.4.0` was copied to the Q, with matching
+bytes, and the drive was ejected **[T]**. The launchers were already those of
+the tag, and `broken.epub` was not copied. `last-error.log` had no line since
+2026-12-29.
+
+Later that day the same was done on the Era Lite, with the same result **[T]**.
+The user then found that `v0.4.0` works well on both readers. The drives were
+not read after that.
+
 Each copy of 2026-12-30 with `cp -X` left a `._` file beside each of the three
 files, on both readers **[T]**. `treader-setup` and the commands of the
 package's guide remove them. After a copy by hand, delete
