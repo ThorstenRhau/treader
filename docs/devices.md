@@ -120,10 +120,11 @@ install that day showed in [what the user then saw](#treader-on-the-clara).
   drive was not read afterwards.
 - On 2027-01-01 the package of the tag `v0.4.0` was copied, with matching bytes,
   and the drive was ejected **[T]**. `broken.epub` was not copied. The drive had
-  no `last-error.log`, and the new `.kobo/._KoboRoot.tgz` was deleted. The user
-  has not reported yet whether it works, nor on its
-  [new touch rules](trials.md#swipes-and-the-menu-to-try) **[U]**. The release
-  on GitHub was made before any trial, as the user asked.
+  no `last-error.log`, and the new `.kobo/._KoboRoot.tgz` was deleted. The
+  release on GitHub was made before any trial, as the user asked. The same day
+  the user found that `v0.4.0` works well, with its
+  [new touch rules](trials.md#swipes-and-the-menu-to-try). The drive was not
+  read afterwards.
 - After a clean-up of the drive on 2026-12-28, `.adds/treader`
   held exactly `enabled`, `places`, `settings.txt`, `bookmarks`, `book-fonts`
   and the folder `cache`, and `last-error.log` comes only after an error. The

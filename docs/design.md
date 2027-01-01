@@ -281,8 +281,9 @@ sometimes changed the brightness or the warmth. Then the limit between sideways
 and upright was 45 degrees, so a steep swipe was upright: in the middle of the
 page it did nothing, and from an edge it was a slide. A swipe under 100 px was a
 tap, which below the menu's area does nothing. The user approved the same day
-the limit of 2 to 1, the 40 px and the menu in the top third only. These are not
-tried on a device yet **[U]**.
+the limit of 2 to 1, the 40 px and the menu in the top third only. After the
+first use on the Clara that day the user found that all works well **[T]**,
+without naming each rule. They are not tried on a PocketBook **[U]**.
 
 The 40 px apply only to the bare page below the top third, where a tap does
 nothing except on a link. Elsewhere a slipped tap on a small target (a link, a
@@ -797,8 +798,8 @@ it looks and works well, without ghosting **[T]**.
   edge and if it comes back.
 - The 200 px were 100 px until 2026-12-29. Until 2027-01-01 a slide only had to
   go further up or down than to the side, and page swipes
-  [still changed the light](#3-position-page-numbers-chapters). The limit of 2
-  to 1 is not tried on a device yet **[U]**.
+  [still changed the light](#3-position-page-numbers-chapters), where the trial
+  of the limit of 2 to 1 is noted too.
 - Meanwhile another finger does what it always does, but starts no second
   slide. So a thumb that holds the reader and moves that far on an edge changes
   the light, and the other hand still turns pages and, in the top third, opens

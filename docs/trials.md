@@ -68,8 +68,9 @@ is not recorded, so they stay for a new version.
 
 ### Swipes and the menu, to try
 
-The rules of 2027-01-01 are checked on the Mac and untried on a device. Open a
-book and turn a few pages first.
+With the rules of 2027-01-01 the user found that all works well on the Clara the
+same day, without going through these steps one by one. They are untried on a
+PocketBook. Open a book and turn a few pages first.
 
 1. In the bottom two thirds, swipe slanted, about halfway between sideways and
    up, both ways. Each swipe must turn the page.
