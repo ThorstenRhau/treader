@@ -125,6 +125,10 @@ install that day showed in [what the user then saw](#treader-on-the-clara).
   the user found that `v0.4.0` works well, with its
   [new touch rules](trials.md#swipes-and-the-menu-to-try). The drive was not
   read afterwards.
+- Later on 2027-01-01 a trial build with a log of the touches ran there, for the
+  [long press after a pause](#touch). Then the package of the release `v0.4.0`
+  was copied again, with matching bytes, the log and `.kobo/._KoboRoot.tgz` were
+  deleted, and the drive was ejected **[T]**.
 - After a clean-up of the drive on 2026-12-28, `.adds/treader`
   held exactly `enabled`, `places`, `settings.txt`, `bookmarks`, `book-fonts`
   and the folder `cache`, and `last-error.log` comes only after an error. The
@@ -251,6 +255,18 @@ a wake, and also when a program sets it. The line appears 93 times:
 - Once after 36.0 s, in a pause in reading. The first touch ended 0.2 s later,
   so we conclude that a touch woke it.
 
+**A long press that wakes the Clara counts as a tap.** Found on 2027-01-01 on the
+user's P365 **[T]**. After a pause of about a minute, a trial build logged the
+release of a resting finger 103 to 120 ms after it came down, in three of three
+long presses, while the finger stayed on the screen. No other touch followed
+from it. So no [long press](design.md#the-dictionary) of 350 ms can happen.
+Swipes after a sleep came through, and so did long presses while the Clara was
+awake. Kobo's own reader does the same: it opened its menu. A
+[report][p365-hold] tells of the same fault on two P365, and that owners of an
+N365 did not find it **[P]**. What sends the release is not known. Keeping Nickel
+from sleeping during the press did not help, because it did not try to. The user
+decided not to work around it: tap once in the lower part of the page, then hold.
+
 A touch does not wake it from the sleep with the sleep screen. For that one,
 `/sys/power/state-extended` is set to 1 first
 ([KOReader][koreader-device]), and then `cyttsp5_core_suspend` in Kobo's
@@ -289,6 +305,7 @@ seconds after each touch. A run without messages was not tried.
 [cobalt-profile]: https://github.com/BandarLabs/Cobalt/blob/0f54a59b93f5fa32d517bb6694cbb3584cd086c8/crates/kobo-profile/src/lib.rs
 [koreader-device]: https://github.com/koreader/koreader/blob/4ca73dc234f515131825af058e4d2ec02cb4cae3/frontend/device/kobo/device.lua
 [koreader-log]: https://github.com/koreader/koreader/issues/11731
+[p365-hold]: https://www.mobileread.com/forums/showthread.php?nojs=1&p=4567205
 [kobalt-power]: https://github.com/nicoverbruggen/kobalt/blob/8fe1ec9f22a6c43fc76c897f30f24f827e156d05/doc/power-mechanisms.md
 
 ## The PocketBooks
