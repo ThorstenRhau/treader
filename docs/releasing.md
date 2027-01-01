@@ -92,9 +92,8 @@ on GitHub.
 
 ### Record and publish
 
-1. Record the installs and what the user found in [devices.md](devices.md),
-   update [trials.md](trials.md), and the marks **[U]** in
-   [design.md](design.md). Record only what the user reported as tried. Run
+1. Update the version that each device has in [devices.md](devices.md), and what
+   the trial changes in [trials.md](trials.md) and [design.md](design.md). Run
    `scripts/check`, commit all of it as one commit, push, and wait for CI.
 2. Make [the zip files](#the-packages-on-github) and check them.
 3. Make the release with `gh release create --draft --verify-tag`, and compare

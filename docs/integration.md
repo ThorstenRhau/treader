@@ -58,22 +58,12 @@ unless noted.
 
 ### Tried on the Clara
 
-The plugin has run on the user's Clara since 2026-12-28, the last time with the
-package of the tag `v0.2.0` on 2026-12-30. The user then tested all the new
-capabilities by hand and found that everything works as expected and looks good
-**[C]**. It loads beside NickelMenu, NickelHome, NickelTypeFix, NickelDissolve
+The plugin has [run on the user's Clara](history.md#tried-on-the-clara) since
+2026-12-28. It loads beside NickelMenu, NickelHome, NickelTypeFix, NickelDissolve
 and NickelModManager **[C]**.
-[History](history.md#tried-on-the-clara) has each trial.
 
-Not tried: a broken book, the panic version, a crash inside tReader and the
-[firmware check](#firmware-version) of 2026-12-30. Not tried
-or not reported either: the light slide that starts after 200 px, opening quotes
-that no longer hang into the left margin, lines through text, and how lists,
-tables, drop caps, small caps, superscripts and joined preformatted lines look.
-The battery was only sampled in that one session. Not confirmed: that counting goes
-on after a short sleep, the library after sleep, USB and power off one by one, a
-`.kobo.epub` book, a finished book that is opened again, the contents, **Back**
-and links, the refresh after a note, and traces that panels leave.
+Not tried: a broken book, the panic version and a crash inside tReader. The
+battery was only sampled in one session.
 
 ### Which books
 
@@ -412,11 +402,8 @@ brightness only, and draws text in the header at each step.
 **The notice** of the value
 ([design](design.md#light-at-the-edges)) is the page image with a box drawn on
 it, sent with the same update as a menu, GLR16 without a flash. It is removed by
-sending the page again. It looks and works well, and leaves no ghost that the
-user could see (2026-12-28) **[C]**. How long it takes to show while a finger
-moves, and whether a slide feels slower with it, were not measured **[U]**. Nor
-has the user reported whether a stored value survives sleep and a restart, or
-whether a change of light makes Nickel update the screen **[U]**.
+sending the page again. It works well and leaves no visible ghost **[C]**.
+Whether a change of light makes Nickel update the screen is **[U]**.
 
 Nickel delivers touch updates to tReader's page while a finger is down **[C]**.
 A crash in one of these calls would take Nickel down, and the places since the
@@ -437,16 +424,11 @@ turns them into the numbers of the driver **[S: firmware, and
 
 A menu, a number pad, a list or a note is an image of the whole screen for the
 plugin. It opens and changes like a page turn, without a flash and with all of
-the screen sent to the panel. On 2026-12-28 the menu opened and worked this way
-on the Clara, typing on the number pad felt good, and a note showed **[C]**.
-Nobody has reported on traces that these updates leave, or on the list on the
-panel **[U]**. The page comes with a flash when one of them leaves the screen
-([design](design.md#6-battery)). The user saw the whole page refreshed when the
-menu closed **[C]**. The flash after the pad or the list has not been reported,
-and the one after a note is not tried **[U]**. The sign of a
-[bookmark](design.md#bookmarks) comes and goes with the same update. Bookmarks
-work on the Clara (2026-12-28) **[C]**, and the user has not reported on a trace
-of a removed sign **[U]**. Updating without a flash is a choice:
+the screen sent to the panel, which works on the Clara **[C]**. The page comes
+with a flash when one of them leaves the screen
+([design](design.md#6-battery)) **[C]**. The sign of a
+[bookmark](design.md#bookmarks) comes and goes with the same update. Updating
+without a flash is a choice:
 
 - GLR16 has the 16 grays that text needs. The next flash clears the traces that
   it leaves.
@@ -976,12 +958,9 @@ InkView gives screen, input and sleep.
 ### The light on PocketBook
 
 The [slide along an edge](design.md#light-at-the-edges) was built on 2026-12-29
-from the headers and Kobalt's order of calls above. It works on the Q, as the
-user found the same day with the build of commit `efe9120`
-([the trial](history.md#the-light-on-the-q)) **[T]**. On the
-[Era Lite](devices.md#pocketbook-era-lite) the user slid along both edges that
-day, with the build of `c39031e`, and found that it works as expected **[T]**.
-Which light the right edge changed there was not reported.
+from the headers and Kobalt's order of calls above. It works
+[on the Q](history.md#the-light-on-the-q) and on the
+[Era Lite](devices.md#pocketbook-era-lite) **[T]**.
 
 - A finger that moves arrives as `EVT_POINTERMOVE` (31) or `EVT_POINTERDRAG`
   (44), with x and y as for down and up **[S]**. By both headers a drag is "like
@@ -1019,10 +998,8 @@ Still open **[U]**:
 A [long press](design.md#the-dictionary) shows a definition in a panel that
 tReader draws. Since 2026-12-29 the definition comes from a StarDict dictionary
 of the user's, which tReader reads itself from `system/treader/dictionary/`.
-The StarDict reader is tested on the Mac, also with the user's dictionary, and
-it [works on the Q](history.md#the-dictionary-on-the-q) **[T]**. It works on the
-[Era Lite](devices.md#pocketbook-era-lite) too, as the user found on 2026-12-29
-**[T]**.
+It works [on the Q](history.md#the-dictionary-on-the-q) and on the
+[Era Lite](devices.md#pocketbook-era-lite) **[T]**.
 
 Later that day the same code moved into the engine for the Clara too, where the
 folder is `.adds/treader/dictionary/` and no function of Nickel's is called. What
@@ -1198,9 +1175,7 @@ Wiktionary, under CC BY-SA 4.0. Its files were surveyed on the Mac on
   the panel.
 - [On the Mac](measurements.md#the-dictionary-on-the-mac-2026-12-29), with the
   user's dictionary, writing both side files takes 115 ms, and a lookup after
-  that 0.14 to 0.45 ms **[T]**. On the Q the user found the first long press,
-  which writes the side files, and the ones after it quick. Nobody measured
-  them there.
+  that 0.14 to 0.45 ms **[T]**.
 - On a PocketBook the hold has a weak timer of its own, `treader-hold`, and the
   device is held awake while it runs. The lookup runs inside the handling of
   that timer. On the Clara it runs inside that of the plugin's timer.
@@ -1287,15 +1262,11 @@ the task that `FindTaskByAppName` gives for `/ebrmain/bin/bookshelf.app`. Both
 kits declare the two functions **[S]**. The insert that updates on conflict
 needs SQLite 3.24 or later.
 
-On 2026-12-29 the user saw the new progress in the library of the Q and of the
-Era Lite **[T]**. So on both readers `libsqlite3.so.0` loads and tReader's user
-may write the database. We conclude that it is 3.24 or later, since the insert
-needs that. Nobody read the version. Not reported on either: whether the library
-changes at once, whether a lock takes longer, a finished book, a book that the
-library does not list, and a sync with Calibre. Whether the library needs the
-`EVT_FSCHANGED` to show the progress is not known.
-[History](history.md#progress-in-pocketbooks-library) has the trials and the
-steps for what is left.
+It works on the Q and on the Era Lite since 2026-12-29 **[T]**. So on both readers
+`libsqlite3.so.0` loads and tReader's user may write the database. We conclude
+that it is 3.24 or later, since the insert needs that. Whether the library needs
+the `EVT_FSCHANGED` to show the progress is not known.
+[History](history.md#progress-in-pocketbooks-library) has steps to try it again.
 
 ## Calibre
 

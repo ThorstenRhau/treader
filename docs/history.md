@@ -115,18 +115,12 @@ This was section 11 of the design. What is left of it is in
    checked on the Mac on 2026-12-28, and `bench` ran it on the Clara **[T]**.
    The [Text panel](design.md#the-text-panel) and the
    [Layout panel](design.md#the-layout-panel)
-   were built and checked on the Mac on 2026-12-28. The same day the user
-   changed the text size on the Clara from 38 to 36 px, before sizes were in
-   points. The rest of the panels is not reported on **[U]**.
+   were built on 2026-12-28.
    The paragraph indent, the font weight and dark mode are not in a panel. The
    only setting per book is **Book's fonts**, see step 9.
 7. The menu, contents, links, going to a page and back, and footnotes in a panel
-   at the bottom. Built and checked on the Mac on 2026-12-28. On the Clara that
-   day the menu opened and worked, typing on the number pad felt good, and a
-   footnote showed in its panel **[T]**. The contents, links and going back were
-   not reported one by one.
-   [Bookmarks](design.md#bookmarks) were built and checked on the Mac on
-   2026-12-28, and the user found that they work on the Clara **[T]**.
+   at the bottom, and [bookmarks](design.md#bookmarks). Built on 2026-12-28, and
+   they work on the Clara **[T]**.
    The [dictionary](design.md#the-dictionary) was built that day with Nickel's
    window, and the user found that it works on the Clara **[T]**. On 2026-12-29
    tReader's own panel took its place, and the user found that this works there
@@ -188,10 +182,8 @@ decided that day that tReader reads a StarDict dictionary of the user's
 itself. That was built the same day, and the user found that it works on the
 Q **[T]**. The user also missed the progress in the Q's library that day and
 asked for job 8. It was built without the probe, from a copy of the Q's
-database, and tested on the Mac **[T]**. The same day the user found on the Q
-that the library shows the progress **[T]**. The rest of
-[trial 4](#progress-in-pocketbooks-library) is not reported. The Era Lite
-has nothing of tReader. Nothing is
+database, and [works on the Q](#progress-in-pocketbooks-library) **[T]**. The
+Era Lite has nothing of tReader. Nothing is
 written to a PocketBook without the user's word in that session. The packages
 for a trial are built from the current `main` with `scripts/build-pocketbook`
 right before it.
@@ -203,151 +195,27 @@ Overtaken later on 2026-12-29: tReader was installed on the Era Lite too, and
 
 This was in "The plugin" of `integration.md`.
 
-On 2026-12-28, unless a date is given.
+What the user saw, with the commit that it was seen with **[C]**:
 
-With the version of commit `da67c82` or older, which opened only books named
-`.treader.epub` **[C]**:
+| Date       | Commit               | What works                                                                                                                                   |
+| ---------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-28 | `da67c82`            | Installing beside NickelMenu, NickelHome, NickelTypeFix, NickelDissolve and NickelModManager, page turns, pictures, sleep, USB and power off |
+| 2026-12-28 | `688a84b`            | All EPUB books open, [also with large covers](measurements.md#large-pictures-2026-12-28)                                                     |
+| 2026-12-28 | `af1635d`            | The flash at every sixth turn, the cache of the pages, the place after a restart                                                             |
+| 2026-12-28 | `4aabf85`, `60a0a9e` | The [light slide](integration.md#light) and its notice, without ghosting                                                                     |
+| 2026-12-28 | `98cb79e`, `b08b0cd` | [Bookmarks](design.md#bookmarks) and the [size in points](design.md#the-text-size)                                                           |
+| 2026-12-28 | `276e611`            | The menu, the number pad, notes and the chapter marks                                                                                        |
+| 2026-12-28 | `5110d2a`            | The flash after the menu, and the [progress](integration.md#reading-progress) in Kobo's library and in Kobo Utilities                        |
+| 2026-12-28 | `28d0ca8`            | [Kobo's dictionary](#kobos-dictionary), replaced a day later                                                                                 |
+| 2026-12-29 | `98dfd48`, `c39031e` | [tReader's own panel](design.md#the-dictionary) for the dictionary, and the touched word's own entry first                                   |
+| 2026-12-30 | `3487e24` (`v0.2.0`) | The look of the menu and lists, the [search](design.md#search) and the lower buttons                                                         |
 
-- The plugin installs and loads beside NickelMenu, NickelHome, NickelTypeFix,
-  NickelDissolve and NickelModManager.
-- A book opens instantly, page turns are quick, and a full-page illustration
-  loads quickly and looks good. Nobody measured the times.
-- The Clara falls asleep as usual, wakes on the same page, and the first swipe
-  works at once.
-- The place is kept over USB, and over power off with a book open. After that
-  power off, the Clara opened the book by itself when it started.
+After a power off with a book open, the Clara opens that book by itself. The
+first long press after a dictionary was copied took 1 to 2 s, by the user's
+count. With the version of `2b65274` the user read one chapter while the device
+was [sampled](measurements.md#a-reading-session-on-the-clara-2026-12-28).
 
-With `688a84b`, which opens every EPUB book **[C]**:
-
-- At power on, the book that was open opened by itself in tReader.
-- Three books picked for slow or large covers
-  [open in under a second](measurements.md#large-pictures-2026-12-28).
-
-With `af1635d`, which counts the pages, keeps them in a cache and flashes at
-every sixth page turn **[C]**:
-
-- The screen refresh works as intended.
-- A book opens again at the right place, also after a restart.
-- Power off and on with a large book works, and nothing feels slow. The book
-  then opens in tReader, not in Kobo's reader.
-
-The drive, read afterwards on the Mac, had a file in `.adds/treader/cache` for
-each of the two books that were opened. Such a file is written only when all
-pages of a book are counted. There was no `last-error.log`, and no `opening` or
-`counting` file was left. The `places` file had lines from the older version
-beside new ones, and was read correctly.
-
-Later that day, as reported by the user **[C]**:
-
-- The [light slide](integration.md#light) of `4aabf85` works, all of it. So
-  Nickel delivers touch updates to tReader's page while a finger is down, and
-  the optional symbols of the light resolve on this firmware.
-- [Bookmarks](design.md#bookmarks) (`98cb79e`) and the
-  [size in points](design.md#the-text-size) (`b08b0cd`) work.
-- The notice box of the light (`60a0a9e`) looks and works well, with no
-  ghosting that the user could see. So it shows and goes as built, and removing
-  it with a normal update leaves no visible ghost.
-
-With `276e611`, which has the progress box and the menu **[C]**:
-
-- The menu opens and works. Typing on the number pad feels good. The user did
-  not report on the contents, **Back** or links one by one.
-- A tap on a raised note number, on the first line of a page, showed its note in
-  the panel at the bottom.
-- The menu showed the chapter, the page number, the percent and the session
-  time.
-- A long book was opened, and the Clara was put to sleep before the chapter
-  marks had appeared in the progress box. Woken about 30 s later, it showed the
-  right page, and the marks appeared after a very short while. By the code, marks
-  appear only when the page is drawn again, after a touch, also if the count
-  finished earlier. Whether there was a touch is not known, so neither is whether
-  the count was still running at sleep.
-
-With `5110d2a`, which flashes when the menu is left and tells Kobo's library the
-[progress](integration.md#reading-progress) **[C]**:
-
-- After a book is closed, Kobo's library shows the same percent as the menu did.
-- A book closed on its last page is finished in the library.
-- The page is fully refreshed when the menu is closed.
-- Asked whether opening, closing and sleep feel as quick as before, now that
-  tReader writes to Kobo's database, the user found everything snappy and quick.
-- Kobo Utilities in Calibre reads the percent and the last read time.
-
-The drive, read after this, had no `last-error.log`, `opening` or `counting`
-file.
-
-With the version of `2b65274`, the user read one chapter while the device was
-[sampled](measurements.md#a-reading-session-on-the-clara-2026-12-28).
-
-With a test build of `3407a98`, which had two switches in the menu that were
-never committed **[C]**:
-
-- On whether page turns, opening a book, sleep and wake were as before, the user
-  found that everything still felt good.
-
-With the package of `28d0ca8`, which adds [Kobo's dictionary](#kobos-dictionary),
-and Kobo's English `dicthtml.zip` on the device **[C]**:
-
-- Without a hold, the user turned pages, slid for the light and set a bookmark,
-  and found nothing broken.
-- A hold on a common word in the middle of a page opens the window at the top or
-  the bottom, with the definition, a black line under the word and no buttons for
-  Wikipedia or web search. Lifting the finger changes nothing.
-- A tap beside the window closes it with a full refresh, and the next swipe turns
-  one page.
-- Inside the window, a swipe for more text, a hold on a word of the definition,
-  the list of dictionaries from the title, and the full screen and back work.
-- A hold on a word in a link shows the window. A word that the dictionary does
-  not have shows it with Kobo's not-found state. White space and a picture show
-  no window, and the hold acts as a tap. With the menu open there is no window.
-- After sleep with the window open, the window is gone, which the user accepts.
-- Asked how long the text takes, and whether the window shows empty first, the
-  user found it snappy, with no problems of speed or screen drawing. Nobody
-  measured the time.
-- The Clara did not restart at any step.
-
-On 2026-12-29, with the package of `98dfd48`, which shows
-[tReader's own panel](design.md#the-dictionary) at a long press, and the user's
-StarDict dictionary `en-en` in `.adds/treader/dictionary/` **[C]**:
-
-- The package and the dictionary were copied from the Mac, with matching
-  checksums.
-- The user then tested the dictionary on the Clara and found that it works well.
-- Asked about the first long press, which writes the two side files, the user
-  answered that it took 1 to 2 s, and that it was quick after that. Nobody
-  measured the times.
-- Which steps of the package's README were run was not reported. The user
-  mentioned no restart.
-
-Later on 2026-12-29, with the package of `c39031e` **[C]**. It shows the
-[touched word's own entry first](design.md#the-dictionary), closes a definition
-only at a tap above its panel, opens a new book
-[where it says that reading starts](design.md#3-position-page-numbers-chapters),
-and counts each book's pages again.
-
-- The package was copied from the Mac with a matching checksum.
-- The user was asked to try six things: a long press on a word that showed
-  another word first before, such as "with"; on "feet" or "ran"; a tap on the
-  panel and one above it; swipes through a long definition; a book that was
-  read in, for its place; and a book that tReader had never opened, for where
-  it starts.
-- The user then tested tReader on the Clara BW and found that everything works
-  well. Which of the six were run was not reported.
-
-On 2026-12-30, with the package of the tag `v0.2.0` (commit `3487e24`) **[C]**.
-New on the Clara with it are the [look](design.md#3-position-page-numbers-chapters)
-of the menu, the settings and the lists, the [search](design.md#search), the
-lower buttons and the version in the Layout tab.
-
-- The package was built from the tag without changes and copied from the Mac
-  with a matching checksum.
-- The user then tested all the new capabilities by hand on the Clara and found
-  that everything works as expected and looks good.
-- Which steps of the package's README were run was not reported, nor how long a
-  search takes in a long book. The user mentioned no restart.
-
-[The plugin](integration.md#tried-on-the-clara) has what is not tried or not
-confirmed.
+[The plugin](integration.md#tried-on-the-clara) has what is not tried.
 
 ## Kobo's dictionary
 
@@ -551,23 +419,17 @@ removed on 2026-12-29 without having run.
 
 This was in "The light on PocketBook" of `integration.md`.
 
-Trial 7 on the Q, 2026-12-29, with the build of commit `efe9120`. The user
-answered yes to each of these **[T]**:
+Tried on the Q on 2026-12-29, with the build of commit `efe9120` **[T]**:
 
-1. A slide starts on each edge.
-2. Up on the right edge makes the light warmer, so 100 is the warm end of
-   InkView's colour.
-3. The value is still there after a lock, and after a restart.
-4. The notice shows, and leaves 1.5 s after the finger.
+- A slide starts on each edge. Up on the right edge makes the light warmer, so
+  100 is the warm end of InkView's colour.
+- The value is still there after a lock and after a restart.
+- The notice shows, and leaves 1.5 s after the finger.
+- A slide turns on a light that was switched off. tReader only calls
+  `SetFrontlightEnabled` for the brightness.
 
-Not tried, by the user's choice: a lock during a slide, which the user does not
-see as a realistic case. tReader stores the value then, and that may switch on a
-light that is off.
-
-Later that day the user added that when the light is switched off, using the
-sliders turns it on **[T]**. Whether that is during the slide or when the finger
-leaves, and what the right edge alone does, was not said. tReader only calls
-`SetFrontlightEnabled` for the brightness.
+A lock during a slide is not tried, by the user's choice. tReader stores the value
+then, and that may switch on a light that is off.
 
 ## PocketBook's own dictionary
 
@@ -639,49 +501,14 @@ and are not shared.
 
 This was in "The dictionary on PocketBook" of `integration.md`.
 
-**Trial 8 on the Q**, on 2026-12-29, with the build of commit `9738a1e` and
-the user's dictionary `en-en` in `system/treader/dictionary/en-en/` **[T]**.
-The user tried these and found each of them right, without more words:
+It works on the Q since 2026-12-29, with the user's dictionary `en-en` in
+`system/treader/dictionary/en-en/` **[T]**: first with the build of commit
+`9738a1e`, then with `c39031e`, which has the
+[new order of the headwords](design.md#the-dictionary) and the rule that only a
+tap above the panel closes it. Not tried: a word that no dictionary has, a
+dictionary that is missing or damaged, and the time in numbers.
 
-- The first long press, which writes the side files, was quick, and so was the
-  second.
-- An ordinary noun: its panel with the headword and short senses.
-- A plural or a past form, a word at the start of a sentence, and a word with
-  an apostrophe.
-- A long entry in parts, with swipes, page buttons and a tap to close.
-- Taps, swipes, the menu and the light slide as before.
-
-Not tried: a word that no dictionary has, a dictionary that is missing or
-damaged, and the time in numbers. On the Mac a word with a typographic
-apostrophe showed "done" before "don't"; the user did not say what the Q
-showed for it. Since the [order of the headwords](design.md#the-dictionary)
-changed, later on 2026-12-29, the Mac shows "don't" first. On the
-[Era Lite](devices.md#pocketbook-era-lite) the user found later that day that
-the dictionary works well, but the steps below were not gone through one by
-one.
-
-**The new order on the Q**, later on 2026-12-29, with the build of commit
-`c39031e`, which also has the rule that only a tap above the panel closes it
-**[T]**. The user was asked to long press these, tested all of them and found
-that they all work as expected.
-
-- A common word that showed another word first before, such as "with", "their"
-  or "car": the word itself comes first.
-- "feet" or "ran": the short entry of its own first, and the base word below.
-- A plural or a past form without an entry of its own: the base word.
-- A word at the start of a sentence: the small letters and the name before any
-  other word.
-- "went" or "was": the word itself, then "go" or "be".
-- "blew": still "blue" before "blow", which the rule does not fix.
-- A tap on the panel does nothing, and a tap above it closes it.
-- A long definition: swipes and page buttons turn its parts.
-
-Which word of each kind the user pressed was not reported. One thing stood out:
-the user saw one hesitation when turning from page 1 to 2 of a definition of 3
-pages. It happened only once and could have been bad input. Nobody looked for a
-cause. Asked about it later that day, the user had not seen it again.
-
-The steps of trial 8, for the Era Lite. With the user's dictionary in
+Steps that can be used again. With the user's dictionary in
 `system/treader/dictionary/`, long press each of these:
 
 1. A common word in small letters. Does a panel come, with the word in bold and
@@ -701,21 +528,10 @@ The steps of trial 8, for the Era Lite. With the user's dictionary in
 This was in "Progress in the library" of `integration.md`, which still has
 [how it works](integration.md#progress-in-the-library).
 
-**Tried on the Q** on 2026-12-29, with the build of commit `5a79292` **[T]**.
-After reading in tReader, the user saw the new progress in the bar under the
-book's cover in PocketBook's library. So on the Q's firmware `libsqlite3.so.0`
-loads for tReader, and tReader's user may write the database. We conclude that it
-is 3.24 or later, since the insert needs that. Nobody read the version. Not
-reported: whether the bar changes at once, whether a lock takes
-longer, a finished book, a book that the library does not list, what
-`last-error.log` has, and a sync with Calibre. Whether the library needs the
-`EVT_FSCHANGED` to show the progress is not known.
+It works on the Q with the build of commit `5a79292` and on the Era Lite with
+`c39031e`, both on 2026-12-29 **[T]**.
 
-**On the Era Lite** later on 2026-12-29, with the build of commit `c39031e`
-**[T]**: asked whether the library shows the progress there, the user answered
-that the progress is updated. The same things as on the Q were not reported.
-
-The steps of trial 4, for what is left on both readers. Before it, look in
+Steps to try it again. Before them, look in
 `last-error.log` and move it away if it is there, because it has kept its old
 lines since 2026-12-29:
 

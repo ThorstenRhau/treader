@@ -46,10 +46,7 @@ over USB.
 
 ### Search and the lower buttons, to try
 
-Since 2026-12-30 all buttons are lower, 7.5 mm instead of 9. The search, the
-lower buttons and the new look of the menu, the settings and the lists work on
-the Clara, as a trial on 2026-12-30 showed. Which of these steps were run then
-is not recorded, so they stay for a new version.
+These work on the Clara. The steps are for a new version.
 
 1. Tap **Go to page** in the menu and type a few page numbers. Note how often you
    hit a wrong digit.
@@ -68,9 +65,8 @@ is not recorded, so they stay for a new version.
 
 ### Swipes and the menu, to try
 
-With the rules of 2027-01-01 the user found that all works well on the Clara the
-same day, without going through these steps one by one. They are untried on a
-PocketBook. Open a book and turn a few pages first.
+The rules of 2027-01-01 work. The steps are for a new version. Open a book and
+turn a few pages first.
 
 1. In the bottom two thirds, swipe slanted, about halfway between sideways and
    up, both ways. Each swipe must turn the page.
@@ -129,12 +125,8 @@ order, and stop at the first fault. The
 
 ### Dictionary, to try
 
-The panel and the dictionary work on the PocketBook Q and on the Clara, as
-trials on 2026-12-29 showed. On the Clara that was with the dictionary `en-en`.
-Which of these steps were run then is not recorded, so they stay for a new
-version or another dictionary. The order of the words in the panel changed
-after those trials, and works on the Clara too, as a trial later that day
-showed. If the Clara crashes at a step, stop there.
+The dictionary works on all three devices. The steps are for a new version or
+another dictionary. If the Clara crashes at a step, stop there.
 
 1. Before you copy the dictionary, hold on a word. The panel must say "No
    dictionary." and name the folder. A tap above it must close it.
@@ -262,9 +254,6 @@ Then try these:
 The letters and digits of the search are narrower on the PocketBook Q than on the
 other readers. In step 11, say whether you hit them well, also "q" and "p" at the
 edges.
-
-On the PocketBook Q, page buttons work in a definition (2026-12-29). Which of the
-four does what is not recorded: say what each one does.
 
 On the Q, Home in steps 8 and 12 is a swipe up from the middle of the bottom
 edge, and the light control of step 7 is a swipe down from the top edge. Both

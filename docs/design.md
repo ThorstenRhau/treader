@@ -273,17 +273,15 @@ On 2026-12-29, after reading on the Clara, the user reported that swipes to
 change the page often opened the menu by mistake and sometimes changed the
 warmth. The user proposed that only a tap in the top half of the screen opens
 the menu, and that a light or warmth slide needs a somewhat longer first
-distance. Both were built that day, and on the Clara the user
-[reported](devices.md#treader-on-the-clara) that the menu rule works **[T]**.
+distance. Both were built that day, and work on the Clara **[T]**.
 
 On 2027-01-01 the user reported that swipes still sometimes did nothing, and
 sometimes changed the brightness or the warmth. Then the limit between sideways
 and upright was 45 degrees, so a steep swipe was upright: in the middle of the
 page it did nothing, and from an edge it was a slide. A swipe under 100 px was a
 tap, which below the menu's area does nothing. The user approved the same day
-the limit of 2 to 1, the 40 px and the menu in the top third only. After the
-first use on the Clara that day the user found that all works well **[T]**,
-without naming each rule. They are not tried on a PocketBook **[U]**.
+the limit of 2 to 1, the 40 px and the menu in the top third only. They work on
+all three devices **[T]**.
 
 The 40 px apply only to the bare page below the top third, where a tap does
 nothing except on a link. Elsewhere a slipped tap on a small target (a link, a
@@ -300,10 +298,8 @@ upright move of 100 to 199 px along an edge does nothing: no tap, no page turn
 and no bookmark from the corner.
 
 **The menu, number pad, contents, bookmarks, search and notes** lie over the
-page. On 2026-12-28 the menu opened and worked on the Clara, typing on the number
-pad felt good to the user, and a tap on the number of a note showed the note
-**[T]**. The user has not reported on the contents there **[U]**. They are built
-in `ui`, and `session/panels.rs` decides what a touch in them does.
+page. They are built in `ui`, and `session/panels.rs` decides what a touch in
+them does.
 
 **The look** is the user's choice of 2026-12-30, from mock-ups. The user
 [tried it on the Clara](history.md#tried-on-the-clara) that day, with the
@@ -327,9 +323,8 @@ The rules behind it come from these sources, read on 2026-12-30 **[S]**:
 - The same sources ask for
   [targets of 9 to 10 mm](https://www.nngroup.com/articles/touch-target-size/).
   The user kept 7.5 mm on 2026-12-30, from what they found on the Clara.
-- No source was found on lines of 1 px or round corners on E Ink. On the Clara
-  the user found the look good on 2026-12-30, without naming either **[T]**.
-  Both wait for a trial on a PocketBook **[U]**.
+- No source was found on lines of 1 px or round corners on E Ink. They look good
+  on the Clara **[T]**.
 
 How it is drawn:
 
@@ -467,8 +462,7 @@ The contents:
 
 On 2026-12-28, after reading a chapter on the Clara, the user missed a bookmark
 that can be recalled later, set with a single tap in the top right corner of the
-screen. All of it is built and checked on the Mac, and the user found that
-bookmarks work on the Clara (2026-12-28) **[T]**.
+screen. They work on the Clara since that day **[T]**.
 
 - A tap in a square of 130 px (11 mm) at the top right sets a bookmark on the
   page, and a tap there on a page that has one removes it. The page is shown
@@ -660,8 +654,7 @@ in typographic points of 1/72 inch, as in Kobalt.
 
 - **Pixels:** the engine lays out whole pixels, `round(points * dpi / 72)` with
   the dpi of `Settings::screen`, which is 300. So 9 is 38 px, the size from
-  before, and 8.5 and 9.5 are 35 and 40 px. The user found that the size in
-  points works on the Clara (2026-12-28) **[T]**.
+  before, and 8.5 and 9.5 are 35 and 40 px.
 - **File:** the line is `size pt`. A line `size` from an older version is in
   pixels and is ignored, so the size is then 9. Only whole and half points
   count.
@@ -778,9 +771,8 @@ nothing more.
 
 On 2026-12-28 the user asked to adjust the brightness and the colour
 temperature of the light by swiping up and down at the far left and far right of
-the screen. Built that day, and the user saw the slide work on the Clara
-**[T]**. Of the notice of the value, added later that day, the user found that
-it looks and works well, without ghosting **[T]**.
+the screen. Built that day, with the notice of the value, and both work on the
+Clara, without ghosting **[T]**.
 
 - A slide up or down along the left edge changes the brightness, along the right
   edge the colour temperature. Up is brighter and warmer.
@@ -839,12 +831,8 @@ engine says which light a finger changes and the new value
 (`engine/src/ui/notice.rs`). The plugin calls Nickel and times the notice.
 
 **On PocketBook** the same rules are built in `pocketbook/src/host.rs`, on
-2026-12-29. The user tried them on the Q that day and answered yes to each of:
-a slide starts on each edge, up on the right edge is warmer, the value is still
-there after a lock and after a restart, and the notice shows and leaves
-**[T]**. On the [Era Lite](devices.md#pocketbook-era-lite) the user slid along
-both edges that day, and it works as expected **[T]**. Which light the right
-edge changed there was not reported. What differs:
+2026-12-29. They work [on the Q](history.md#the-light-on-the-q) and on the
+[Era Lite](devices.md#pocketbook-era-lite) **[T]**. What differs:
 
 - InkView has one pointer, so there is no other finger. A page button still
   turns the page during a slide, which then goes on.
@@ -888,17 +876,10 @@ Decided by the user on 2026-12-28, and it still holds:
 
 What has run where:
 
-- It [works on the Q](history.md#the-dictionary-on-the-q), as the user found on
-  2026-12-29 **[T]**.
-- It [works on the Clara](history.md#tried-on-the-clara), as the user found on
-  2026-12-29 **[T]**.
-- It [works on the Era Lite](devices.md#pocketbook-era-lite), as the user found
-  on 2026-12-29 **[T]**.
-- The order of the headwords in rule 3 below is newer than the first two of
-  these trials. It
-  [works on the Q](history.md#the-dictionary-on-the-q) and
-  [on the Clara](history.md#tried-on-the-clara), as the user found later on
-  2026-12-29 **[T]**. The Era Lite has only run this order.
+- It works on all three devices since 2026-12-29 **[T]**, also with the order of
+  the headwords in rule 3 below: [the Clara](history.md#tried-on-the-clara),
+  [the Q](history.md#the-dictionary-on-the-q) and
+  [the Era Lite](devices.md#pocketbook-era-lite).
 
 What was before:
 
@@ -939,10 +920,8 @@ What was before:
   then writes two side files beside it, of 3.3 MB and 6.1 MB for the user's,
   with the place of every entry. That takes
   [115 ms on the Mac](measurements.md#the-dictionary-on-the-mac-2026-12-29).
-  The user found it quick on the Q, where nobody measured it, and reasonably
-  fast the first time and then quick on the Era Lite **[T]**. On the Clara it
-  took a second, maybe 2 seconds, by the user's count on 2026-12-29, and was
-  quick after that **[T]**. There it is one call on Nickel's GUI
+  On the Clara it took 1 to 2 s, by the user's count on 2026-12-29 **[T]**.
+  There it is one call on Nickel's GUI
   thread, and Kobo's [`sickel`](integration.md#the-plugin) restarts a device
   whose Nickel does not answer for 10 or 60 seconds, so a much larger
   dictionary could come near that. The place is written before, and a side
@@ -1013,12 +992,7 @@ What was before:
   there.
 - A tap above the panel closes it, turns no page and flashes the screen, as a
   note leaves. The count to the next flash then starts again. A tap on the
-  panel does nothing. Sleep and a lock keep the panel. The user tried the taps
-  on the Q on 2026-12-29 **[T]**. On the Clara and the Era Lite the user was
-  asked to try them the same day, and found that
-  [everything works](history.md#tried-on-the-clara) on the Clara and that
-  the [dictionary works well](devices.md#pocketbook-era-lite) on the Era Lite
-  **[T]**. Which taps were tried on those two was not reported.
+  panel does nothing. Sleep and a lock keep the panel.
 
 **What differs between the devices:**
 
@@ -1948,10 +1922,7 @@ Not tried:
   the plugin's section lists as [not tried](integration.md#tried-on-the-clara).
   The [steps to try](trials.md#to-try-on-the-clara) are listed separately.
 - On the PocketBooks: the [open questions](integration.md#open-questions).
-- On the PocketBooks: the [search](#search), with its keyboard and how long it
-  takes, the [lower buttons](#3-position-page-numbers-chapters) and the new look
-  of 2026-12-30. On the Clara the user found on 2026-12-30 that they work. How
-  long a search takes in a long book there is not reported.
+- On the PocketBooks: how long a [search](#search) takes in a long book.
 
 Nothing is written to a PocketBook without the user's word in that session. The
 packages for a trial are built from the current `main` with
@@ -2124,7 +2095,7 @@ plan has a [fallback](history.md#the-plan-for-pocketbook), untried, if they
 cannot be told apart.
 
 **Progress.** Built on 2026-12-29 and tested on the Mac **[T]**. It works on
-the Q and on the Era Lite, as the user found that day **[T]**. One insert that
+the Q and on the Era Lite **[T]**. One insert that
 updates on conflict, for one row of `books_settings`, inside `BEGIN IMMEDIATE`
 with a timeout of 750 ms and no second
 try. It happens at a save, after the place is written, if a page was drawn since
@@ -2250,8 +2221,7 @@ default. Choices made while building it:
   also if it arrives as `EVT_KEYPRESS_EXT` too. Which button is which is what
   the firmware's codes say. On the Q, page buttons
   [turned the parts of a definition](history.md#the-dictionary-on-the-q) on
-  2026-12-29 **[T]**. Which of the four were pressed, and which way each goes, was
-  not reported **[U]**.
+  2026-12-29 **[T]**.
 - **Timer.** A weak one, which [the loop does not count](integration.md#inkview)
   when it chooses how long to suspend, so counting pages does not wake the
   device **[S]**.

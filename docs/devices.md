@@ -66,69 +66,16 @@ With the Clara connected over USB, and only when the user says so:
    [while the Mac's screen is locked](#kobo-clara-bw).
 
 The Clara takes the file in after the eject: after the first install on
-2026-12-29 it was gone from `.kobo/` at the next connection, and the second
-install that day showed in [what the user then saw](#treader-on-the-clara).
+2026-12-29 it was gone from `.kobo/` at the next connection.
 
 ### tReader on the Clara
 
-- On 2026-12-28, the package built from commit `2606ae3` was copied to the Clara
-  from the Mac, and the drive was ejected.
-- On 2026-12-29, a package built from commit `c96e320` was installed.
-- Later on 2026-12-29, a package built from commit `33c5ac6`, which has the
-  changes of `c96e320` too, was copied to the Clara, compared byte for byte, and
-  the drive was ejected. The same day the user reported that underlines work,
-  and that a tap opens the menu only in the upper half of the screen. So both
-  work on the device **[T]**. Not reported, and so still
-  untried: the light slide that starts after 200 px, opening quotes that no
-  longer hang into the left margin, also in left-aligned headings, lines through
-  text, the new count of each book's pages after the update, and that a tap on a
-  link or a note in the lower half still works. What else to try is in the lists
-  "To try on the Clara" of the
-  [trial lists](trials.md#to-try-on-the-clara).
-- After that on 2026-12-29 the package of commit `98dfd48` was installed, with
-  the user's StarDict dictionary in `.adds/treader/dictionary/en-en/`, and then
-  the package of commit `c39031e`. The user found that both
-  [work](history.md#tried-on-the-clara).
-- On 2026-12-30 the package of the tag `v0.2.0` (commit `3487e24`) was copied to
-  the Clara, with a matching checksum, and the drive was ejected. `broken.epub`
-  was not copied. The user found that all that is new in it
-  [works](history.md#tried-on-the-clara).
-- Later on 2026-12-30 a package with the
-  [firmware check](integration.md#firmware-version) was installed, and the user
-  found that it works as before. The drive then had no `last-error.log` and no
-  `tReader_*.log`. After that the package of the tag `v0.3.0` was copied, with
-  matching bytes, `.kobo/._KoboRoot.tgz` was deleted and the drive was ejected
-  **[T]**. `broken.epub` was not copied either time. What the user saw of
-  `v0.3.0` itself was not reported.
-- On 2026-12-31 the package of the tag `v0.3.1` was copied, with matching bytes,
-  and the drive was ejected **[T]**. `broken.epub` was not copied. The drive had
-  no `last-error.log` before that. The user found that `v0.3.1` works. The drive
-  was not read afterwards.
-- Later on 2026-12-31 the package of the tag `v0.3.2` was copied, with matching
-  bytes, and the drive was ejected **[T]**. `broken.epub` was not copied. The
-  drive had no `last-error.log` and no `._KoboRoot.tgz`. The user found that
-  the Clara restarted, that the Layout tab shows `v0.3.2` and that a book opens
-  at its place. The drive was not read afterwards.
-- Later still on 2026-12-31 the package of the tag `v0.3.3` was copied, with
-  matching bytes, and the drive was ejected **[T]**. `broken.epub` was not
-  copied. The drive had no `last-error.log`. It had `.kobo/._KoboRoot.tgz`,
-  which by its date the copy of `v0.3.2` had left, and that update worked all
-  the same. It was deleted before the copy, and the new one after it. While the
-  drive was connected, macOS also made `.kobo/._KoboReader.sqlite`, which holds
-  only the attribute `com.apple.provenance`. The database itself was not
-  changed, and the file was left there. The user found that `v0.3.3` works. The
-  drive was not read afterwards.
-- On 2027-01-01 the package of the tag `v0.4.0` was copied, with matching bytes,
-  and the drive was ejected **[T]**. `broken.epub` was not copied. The drive had
-  no `last-error.log`, and the new `.kobo/._KoboRoot.tgz` was deleted. The
-  release on GitHub was made before any trial, as the user asked. The same day
-  the user found that `v0.4.0` works well, with its
-  [new touch rules](trials.md#swipes-and-the-menu-to-try). The drive was not
-  read afterwards.
-- Later on 2027-01-01 a trial build with a log of the touches ran there, for the
-  [long press after a pause](#touch). Then the package of the release `v0.4.0`
-  was copied again, with matching bytes, the log and `.kobo/._KoboRoot.tgz` were
-  deleted, and the drive was ejected **[T]**.
+- It has run there since 2026-12-28. The Clara has had each tagged version from
+  `v0.2.0` to `v0.4.0`, and has `v0.4.0` since 2027-01-01. All of them work
+  **[T]**. The user's dictionary is in `.adds/treader/dictionary/en-en/`.
+- An update installs also when an old `.kobo/._KoboRoot.tgz` is there **[T]**.
+- While the drive is connected, macOS can make `.kobo/._KoboReader.sqlite`, which
+  holds only the attribute `com.apple.provenance` and does no harm.
 - After a clean-up of the drive on 2026-12-28, `.adds/treader`
   held exactly `enabled`, `places`, `settings.txt`, `bookmarks`, `book-fonts`
   and the folder `cache`, and `last-error.log` comes only after an error. The
@@ -333,45 +280,8 @@ as its two programs only. With it the user found that the
 and once saw a part of a definition turn late. By later that day the user had
 not seen it again.
 
-On 2026-12-30 the program of the tag `v0.2.0`, built with
-`scripts/build-pocketbook` from a clean clone at the tag, was copied to both
-readers, with matching bytes. The two launchers and `snapshot` on them were
-already those of the tag. The user found that v0.2.0 works well on all three
-devices **[T]**. What was tried with it was not reported.
-
-Later on 2026-12-30 a program with the
-[firmware check](integration.md#inkview) and its two launchers were copied to
-both readers, and the user found that it works as before on both. Afterwards
-`last-error.log` had no new line on either **[T]**. Then the three files of the
-tag `v0.3.0` were copied to both, with matching bytes, and the old `trial.log`
-and `snapshot` were deleted from `system/treader` on both. `broken.epub` was
-not copied and `treader-setup` was not run, because tReader was already the
-first program for EPUB. What the user saw of `v0.3.0` itself was not reported.
-
-On 2026-12-31 a build of the commit that became `v0.3.1` was tried on the Q, and
-the user found that all of it works. Afterwards `last-error.log` had no new
-line, the bookmarks and settings were the same, and both side files of the
-dictionary and the page counts of the opened books were in the new format
-**[T]**. Then the program of the tag was copied to both readers, with matching
-bytes. The launchers were already those of the tag, and `broken.epub` was not
-copied. The user found that `v0.3.1` works on both. Their drives were not read
-after that.
-
-Later on 2026-12-31 the program of the tag `v0.3.3` was copied to both readers,
-with matching bytes, `system/treader/._treader` was deleted and each drive was
-ejected **[T]**. Both had the program of `v0.3.1` until then, so `v0.3.2` never
-ran on them. The launchers were already those of the tag, `broken.epub` was not
-copied, and `last-error.log` had no line since 2026-12-29 on either. The user
-found that `v0.3.3` works on both. The drives were not read after that.
-
-On 2027-01-01 the program of the tag `v0.4.0` was copied to the Q, with matching
-bytes, and the drive was ejected **[T]**. The launchers were already those of
-the tag, and `broken.epub` was not copied. `last-error.log` had no line since
-2026-12-29.
-
-Later that day the same was done on the Era Lite, with the same result **[T]**.
-The user then found that `v0.4.0` works well on both readers. The drives were
-not read after that.
+Both readers have had the tagged versions from `v0.2.0` to `v0.4.0`, except
+`v0.3.2`, and have `v0.4.0` since 2027-01-01. All of them work **[T]**.
 
 Each copy of 2026-12-30 with `cp -X` left a `._` file beside each of the three
 files, on both readers **[T]**. `treader-setup` and the commands of the
@@ -411,40 +321,14 @@ Both screens have 300 dpi, by their manuals.
   [hardware page][libinkview-hardware] **[P]**. Its 3.10 kernel has no
   `getrandom` call **[P]**. Rust should then read `/dev/urandom`, which is not
   tried.
-- On 2026-12-29 the reader of commit `c39031e` was copied to the user's Era
-  Lite over USB, with matching checksums, without the probe having run there.
-  Its drive is named `PB710`. The setup script made tReader the default for
-  EPUB: the `epub` row of `system/config/extensions.cfg` is now `treader.app`,
-  `eink-reader_with_blink.app`, `eink-reader_with_epub2.app`, and there is no
-  `epub3` row. No dictionary was copied.
-- The user then tried six things there, in the first run of tReader on an Era
-  Lite **[T]**. The dictionary was not found, and everything else worked as
-  expected. The six were: a tap on a book, for whether tReader opens it and how
-  the first page comes; ten page turns by swipe and ten by button, both ways; the
-  menu with the contents, Text and Layout; a lock and an unlock, for the same
-  page; a slide along the left and the right edge, for the light; and Home and
-  the same book again, for its place. Not reported: how long the first page took,
-  which button goes forward, and what the right edge changed. The dictionary
-  was not found because none was there: the panel said "No dictionary." and
-  named `/mnt/ext1/system/treader/dictionary`, as a photo showed. So the drive is
-  `/mnt/ext1` there too.
-- Seen on the drive afterwards: the sessions in `trial.log` ended with
-  `exit: 0`, the launcher that ran was `/mnt/ext1/system/bin/treader.app`, and
-  `last-error.log` held the reason for `broken.epub`, so the user had opened
-  that too.
-- The user's dictionary `en-en` was then copied to
-  `system/treader/dictionary/en-en/`, seven files with matching checksums.
-  The user then tried it, and the dictionary works well there **[T]**. Not
-  reported: the time of the first long press, and whether "with" or "feet", the
-  parts of a long definition, and a tap on the panel and one above it were
-  tried.
-- The first page and the first long press were reasonably fast the first time
-  and quick after that, the user found **[T]**. Nobody measured it. Which button
-  goes forward and what the right edge changed are still not reported.
-- The progress in PocketBook's library is updated on the Era Lite too, the user
-  reported **[T]**. So
-  [`libsqlite3.so.0` loads](integration.md#progress-in-the-library) for tReader
-  there too, and tReader's user may write the database.
+- tReader works there since 2026-12-29, with the dictionary, the light slide and
+  the [progress in the library](integration.md#progress-in-the-library) **[T]**.
+  So `libsqlite3.so.0` loads, and tReader's user may write the database.
+- The drive is named `PB710` and is `/mnt/ext1` on the device. The launcher that
+  runs is `/mnt/ext1/system/bin/treader.app`.
+- The setup script made tReader the default for EPUB: the `epub` row of
+  `system/config/extensions.cfg` is `treader.app`, `eink-reader_with_blink.app`,
+  `eink-reader_with_epub2.app`, and there is no `epub3` row.
 
 Do not use the target `armv7-unknown-linux-gnueabi`. It needs glibc 2.27 and
 kernel 4.15, newer than the device's kernel, and it uses software floating

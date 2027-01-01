@@ -7,6 +7,11 @@ file.
 - Keep `design.md` true when a decision changes.
 - Record measurements in `measurements.md` and device facts in `devices.md`,
   each with the date and how you know it.
+- Write about trials on the devices in a sentence: what works, on which device,
+  since when. The user says when something is wrong, and no answer means that it
+  works (the user, 2027-01-01). So do not record how files were copied, which
+  steps were run, or what was not reported. Record a fault, a measurement or a
+  fact about a device.
 - Two branches that each add a section at the end of `measurements.md` conflict
   when the second is applied. Keep that in mind when you add one.
 - Times worked out from the Mac are estimates. The factors and the rule are in
