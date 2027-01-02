@@ -35,6 +35,9 @@ outside its folder belongs here.
 - `docs/AGENTS.md`: how to write and record the documentation.
 - `docs/releasing.md`: versions, tags and releases. Read it only when a tag or
   a release is asked for.
+- `docs/dependencies.md`: what tReader takes from others and how to check for
+  newer versions. Read it when a dependency or an update is asked about, and
+  keep it true when you add or change one.
 - `docs/` holds the design, the device notes and the measurements. `docs/images/`
   holds the README's pictures, and `docs/trials.md` lists what is still to try
   on the devices.

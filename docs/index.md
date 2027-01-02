@@ -15,6 +15,8 @@
 - [The dictionary](dictionary.md): where it comes from, how to update or build it,
   what tReader needs from a changed one, and why it is not combined with others.
 - [Built-in fonts](fonts.md): where they come from, with checksums.
+- [Dependencies](dependencies.md): everything that tReader takes from others,
+  how to check for newer versions and what else changes with an update.
 - [Measurements](measurements.md): the limits as they stand, speed on the Clara
   and the Mac, the speed and text flow defaults of other readers, checks of the
   text flow, and what the engine finds in a real library.
