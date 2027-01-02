@@ -605,7 +605,13 @@ The Text tab is about the letters:
   contents are:
   **Book's fonts** if the book [carries fonts](#the-fonts-of-a-book), the
   built-in families, then the complete own ones in alphabetical order, with the
-  shown one marked, on as many screens as they need. A tap on a name, or
+  shown one marked, on as many screens as they need. Each family's name is in
+  its own font, in bold for the shown one, in its row: taller letters are cut
+  off. A name is in Amaron, as the other words, for **Book's fonts**, for a
+  family of which the file that the name is drawn from cannot be read or is
+  broken, and for one with a letter that the name needs and it lacks, if Amaron
+  lacks fewer. Another broken file of a family is found only when the family is
+  chosen. A tap on a name, or
   **Cancel**, goes back to the panel. A family that cannot be read leaves the
   page in the old font, and the panel says "Cannot read the font" and its name.
 - **Done**, a tap above the panel or a swipe closes it with a flash, as the menu.
@@ -1266,8 +1272,9 @@ JPEG in the library, drawing it needs more memory than that read anyway
   bold and bold italic. TrueType and OpenType files work. The user has one family
   at a time, and a book may add [its own](#the-fonts-of-a-book).
 - **Choosing:** in the [Text panel](#the-text-panel). The list has the families
-  that are complete by their tables, so a folder is read, but no font, until one
-  is chosen. A family that is cut off or otherwise broken is found then.
+  that are complete by their tables. For the names of a screen, one file of each
+  own family on it is read, and no other font until one is chosen. So damage in
+  another file of a family is found only then.
 - **Finding own fonts:** by what the files say, not by their names: the family
   name, and the italic and bold marks in the OS/2 table. Only those tables are
   read, so a folder with many fonts costs little, see
@@ -1276,6 +1283,15 @@ JPEG in the library, drawing it needs more memory than that read anyway
   A mapping needs unsafe code, and if the drive goes away under it, as when USB
   connects, the process is killed, and so Nickel. The user's own font takes
   1.8 MB as two variable files.
+- **Names in the list of fonts:** one preview font is in memory at a time. It is
+  the upright file, or for the shown static family the upright bold one. The
+  name is drawn to an image of its row, and the font is dropped before the next
+  is read. The images and the search of the folder are kept while the list is
+  open, so a redraw or a screen seen before reads nothing. A screen of 13 rows
+  takes about 1.2 MB of images. For a name, the widths of all glyphs are not
+  calculated ahead, and of each glyph only the image that is drawn is made. The
+  whole file is still read: reading only the glyphs of the name would need a
+  reader of our own that stays safe with damaged fonts.
 - **Missing letters:** a word with a letter that its font lacks is set whole in
   a built-in family with the same weight and slant, at optical size 11, if that
   family lacks fewer of its letters. Two fonts inside one word look wrong, and

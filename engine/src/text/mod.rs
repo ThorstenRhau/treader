@@ -20,7 +20,7 @@ use hypher::Lang;
 
 pub(crate) use font::SLANT;
 pub use font::{Face, Family, amaron, built_in, literata, optical_size, source_serif};
-pub(crate) use own::counts_its_glyphs;
+pub(crate) use own::{OwnFonts, counts_its_glyphs};
 pub use own::{families, with_family};
 pub use words::{Gap, words};
 
@@ -49,12 +49,16 @@ pub struct Shaper {
     cached_bytes: usize,
     /// Empty between two uses. Kept to save an allocation for each word.
     buffer: Option<Buffer>,
+    /// See [`for_few_words`](Shaper::for_few_words).
+    is_for_few_words: bool,
 }
 
 struct LoadedFace {
     face: Face,
     font: Font,
-    advances: Advances,
+    /// None if they are calculated as they are needed.
+    advances: Option<Advances>,
+    glyph_count: u32,
     /// One for each script seen so far.
     plans: Vec<ShapePlan>,
     words: HashMap<Box<str>, Rc<Word>>,
@@ -150,7 +154,15 @@ impl Shaper {
             faces: Vec::new(),
             cached_bytes: 0,
             buffer: Some(Buffer::new()),
+            is_for_few_words: false,
         }
+    }
+
+    /// For a few words that are shaped once, such as a name in the list of
+    /// fonts. The widths of all glyphs are then not calculated ahead.
+    pub(crate) fn for_few_words(mut self) -> Self {
+        self.is_for_few_words = true;
+        self
     }
 
     /// Takes the place of the user's family.
@@ -205,7 +217,8 @@ impl Shaper {
                 units_per_em: font.units_per_em() as i32,
                 ..Metrics::default()
             },
-            advances: Advances::new(&font),
+            advances: (!self.is_for_few_words).then(|| Advances::new(&font)),
+            glyph_count: font.num_glyphs(),
             font,
             plans: Vec::new(),
             words: HashMap::new(),
@@ -299,7 +312,7 @@ impl Shaper {
 
     #[cfg(test)]
     pub fn advance(&self, face: usize, glyph: u16) -> i32 {
-        self.faces[face].advances.0[glyph as usize]
+        self.faces[face].advances.as_ref().unwrap().0[glyph as usize]
     }
 
     /// A word with the hyphens that the book's language allows.
@@ -449,12 +462,16 @@ impl Shaper {
         let options = ShapeOptions::new()
             .plan(Some(&face.plans[plan]))
             .features(features);
-        let font = ShaperFont::new(&face.font).with_font_funcs(Some(&face.advances));
+        let advances = face
+            .advances
+            .as_ref()
+            .map(|advances| advances as &dyn FontFuncs);
+        let font = ShaperFont::new(&face.font).with_font_funcs(advances);
         harfrust::shape(&font, &mut buffer, options).expect("the plan was made for this text");
 
         // A damaged own font can name a glyph that it does not have. It counts
         // as a missing one, so that drawing does not end the program.
-        let count = face.advances.0.len() as u32;
+        let count = face.glyph_count;
         let glyphs = buffer
             .glyph_infos()
             .iter()
@@ -872,6 +889,25 @@ mod tests {
         let face = shaper.load(UPRIGHT);
         let word = shaper.word(face, "example");
         assert!(word.glyphs.iter().all(|glyph| glyph.id == 0));
+    }
+
+    /// Also of variable fonts, whose widths are calculated for each weight.
+    #[test]
+    fn a_shaper_for_few_words_shapes_the_same() {
+        let mut all = shaper();
+        let mut few = shaper().for_few_words();
+        for family in [0, 1, 2] {
+            for weight in [400, 600] {
+                let face = Face {
+                    family,
+                    weight,
+                    ..UPRIGHT
+                };
+                let (a, b) = (all.load(face), few.load(face));
+                let word = |shaper: &mut Shaper, face| shaper.shape(face, "AVoid fjord", &[]);
+                assert_eq!(word(&mut all, a), word(&mut few, b), "{family} {weight}");
+            }
+        }
     }
 
     #[test]

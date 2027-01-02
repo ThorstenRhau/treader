@@ -1,13 +1,22 @@
 //! A list over all of the page: the contents of the book, its bookmarks, the
 //! matches of a search, or the font families. It is as many screens long as it
-//! needs, and only one of them is prepared at a time.
+//! needs, and only one of them is prepared at a time. The list of fonts draws
+//! each name in its own font, and keeps those images while it is open.
+
+use std::collections::HashMap;
+use std::path::Path;
+use std::rc::Rc;
 
 use crate::chapters::Chapter;
+use crate::draw::{GrayImage, Painter};
 use crate::layout::Area;
 use crate::places::Bookmark;
 use crate::reader::{Place, Turn};
 use crate::search::Found;
-use crate::settings::Settings;
+use crate::settings::{Screen, Settings};
+use crate::text::{Family, OwnFonts, Shaper, amaron};
+#[cfg(test)]
+use crate::ui::fits;
 use crate::ui::head::{self, Tabs};
 use crate::ui::{
     self, AFTER, Align, BEFORE, BOLD, BUTTON_BASELINE, BUTTON_HEIGHT, Button, Canvas, Label, Style,
@@ -77,6 +86,41 @@ struct Row {
     /// The chapter of a bookmark or a match.
     below: Option<String>,
     is_current: bool,
+    /// The title as drawn in its own font, for the name of a family other than
+    /// Amaron. It covers the row right of the bar and above the line.
+    name: Option<Rc<GrayImage>>,
+}
+
+/// What the list of fonts keeps while it is open: what is in the folder of own
+/// fonts, and the names as they were drawn, so that a screen seen before reads
+/// nothing.
+pub(crate) struct Previews {
+    own: OwnFonts,
+    /// By name. None for a name in Amaron.
+    drawn: HashMap<String, Option<Rc<GrayImage>>>,
+}
+
+impl Previews {
+    pub(crate) fn new(folder: &Path) -> Self {
+        Previews {
+            own: OwnFonts::find(folder),
+            drawn: HashMap::new(),
+        }
+    }
+
+    /// The names of the families that can be used.
+    pub(crate) fn families(&self) -> Vec<String> {
+        self.own.families()
+    }
+
+    fn name(&mut self, name: &str, is_current: bool, settings: Settings) -> Option<Rc<GrayImage>> {
+        let drawn = self.drawn.entry(name.to_owned()).or_insert_with(|| {
+            let family = self.own.preview(name, is_current)?;
+            let style = style(is_current);
+            Some(Rc::new(drawn_name(name, family, style, settings)))
+        });
+        drawn.clone()
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -107,6 +151,7 @@ impl List {
             page: page_of(chapter),
             below: None,
             is_current: current == Some(number),
+            name: None,
         });
         List {
             head: Head::Tabs(Tabs {
@@ -121,15 +166,27 @@ impl List {
     }
 
     /// The screen of the font families with this number, with the one that
-    /// is shown marked.
-    pub fn fonts(names: &[String], screen: usize, shown: &str) -> Self {
+    /// is shown marked. Each name is drawn here in its own font, unless
+    /// `previews` has it from before. The shown name and the settings do not
+    /// change while the list is open.
+    pub(crate) fn fonts(
+        names: &[String],
+        screen: usize,
+        shown: &str,
+        previews: &mut Previews,
+        settings: Settings,
+    ) -> Self {
         let rows = names.iter().skip(screen * ROWS).take(ROWS);
-        let rows = rows.map(|name| Row {
-            title: name.clone(),
-            level: 0,
-            page: None,
-            below: None,
-            is_current: name == shown,
+        let rows = rows.map(|name| {
+            let is_current = name == shown;
+            Row {
+                title: name.clone(),
+                level: 0,
+                page: None,
+                below: None,
+                is_current,
+                name: previews.name(name, is_current, settings),
+            }
         });
         List {
             head: Head::Title("Fonts"),
@@ -158,6 +215,7 @@ impl List {
                 page,
                 below: chapter,
                 is_current: false,
+                name: None,
             }
         });
         List {
@@ -196,6 +254,7 @@ impl List {
                 page,
                 below: chapter,
                 is_current: current == Some(number),
+                name: None,
             }
         });
         List {
@@ -234,6 +293,33 @@ impl List {
     }
 }
 
+/// The style of the title of a row.
+fn style(is_current: bool) -> Style {
+    if is_current { BOLD } else { WORDS }
+}
+
+/// A name in the font of its family, as an image of its row. What reaches out
+/// of the image is left out, so that tall letters stay in their row. A name
+/// with a letter that the family lacks is in Amaron, if that lacks fewer.
+fn drawn_name(name: &str, family: Family, style: Style, settings: Settings) -> GrayImage {
+    let mut image = GrayImage::new(Screen {
+        width: settings.screen.width - CURRENT_BAR,
+        height: ROW - LINE,
+        ..settings.screen
+    });
+    // Its own, because both know a font only by the place of its family.
+    let mut canvas = Canvas {
+        image: &mut image,
+        painter: &mut Painter::for_few_words(),
+        shaper: &mut Shaper::new(vec![family, amaron()], "en").for_few_words(),
+        settings,
+    };
+    let side = ui::side(&settings);
+    let name = ui::cut(canvas.shaper, name, style, settings.screen.width - 2 * side);
+    canvas.put(&name, style, side - CURRENT_BAR, ROW_BASELINE, Align::Left);
+    image
+}
+
 pub fn draw(list: &List, canvas: &mut Canvas) {
     let settings = canvas.settings;
     let side = ui::side(&settings);
@@ -263,7 +349,23 @@ pub fn draw(list: &List, canvas: &mut Canvas) {
             ..area
         };
         canvas.image.fill(line, 0);
-        let style = if row.is_current { BOLD } else { WORDS };
+        if let Some(name) = &row.name {
+            #[cfg(test)]
+            fits::record(fits::Drawn::Words(fits::Words::of_image(
+                &row.title,
+                name,
+                CURRENT_BAR,
+                area.y,
+            )));
+            let width = canvas.image.width;
+            let lines = canvas.image.pixels.chunks_exact_mut(width);
+            let lines = lines.skip(area.y.into());
+            for (to, from) in lines.zip(name.pixels.chunks_exact(name.width)) {
+                to[CURRENT_BAR.into()..].copy_from_slice(from);
+            }
+            continue;
+        }
+        let style = style(row.is_current);
         let first_line = match row.below {
             Some(_) => UPPER_BASELINE,
             None => ROW_BASELINE,
@@ -357,12 +459,211 @@ fn buttons(list: &List, settings: &Settings) -> Vec<Button<Choice>> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
+    use std::fs;
+    use std::path::PathBuf;
+
     use crate::draw::{GrayImage, Painter};
     use crate::reader::Place;
     use crate::search::{MOST, Match};
+    use crate::test_fonts::{
+        AMARON, LITERATA, renamed, with_glyphs, with_units_per_em, without_letters,
+    };
     use crate::text::{Shaper, amaron};
+
+    /// A folder with own fonts, deleted when dropped.
+    pub(in crate::ui) struct Folder(pub(in crate::ui) PathBuf);
+
+    impl Folder {
+        fn new(test: &str, files: &[(&str, &[u8])]) -> Self {
+            let name = format!("treader-list-{test}-{}", std::process::id());
+            let folder = std::env::temp_dir().join(name);
+            let _ = fs::remove_dir_all(&folder);
+            fs::create_dir_all(&folder).unwrap();
+            for (name, bytes) in files {
+                fs::write(folder.join(name), bytes).unwrap();
+            }
+            Folder(folder)
+        }
+    }
+
+    impl Drop for Folder {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    /// Literata as an own family with another name, changed by `change`.
+    pub(in crate::ui) fn otherata(test: &str, change: impl Fn(Vec<u8>) -> Vec<u8>) -> Folder {
+        let [upright, italic] = LITERATA.map(|font| change(renamed(font, "Literata", "Otherata")));
+        Folder::new(test, &[("u.ttf", &upright), ("i.ttf", &italic)])
+    }
+
+    fn fonts(names: &[String], screen: usize, shown: &str, folder: &Path) -> List {
+        let mut previews = Previews::new(folder);
+        List::fonts(names, screen, shown, &mut previews, Settings::default())
+    }
+
+    fn drawn(list: &List) -> GrayImage {
+        let settings = Settings::default();
+        let mut image = GrayImage::new(settings.screen);
+        draw(
+            list,
+            &mut Canvas {
+                image: &mut image,
+                painter: &mut Painter::default(),
+                shaper: &mut Shaper::new(vec![amaron()], "en"),
+                settings,
+            },
+        );
+        image
+    }
+
+    /// The list of these names, and the same with all of them in Amaron.
+    fn with_plain(names: &[&str], shown: &str, folder: &Path) -> [GrayImage; 2] {
+        let names: Vec<String> = names.iter().map(|&name| name.to_owned()).collect();
+        let mut list = fonts(&names, 0, shown, folder);
+        let own = drawn(&list);
+        list.rows.iter_mut().for_each(|row| row.name = None);
+        [own, drawn(&list)]
+    }
+
+    /// The rows in which two lists differ, counted from 0.
+    fn differing_rows([a, b]: &[GrayImage; 2]) -> Vec<usize> {
+        let settings = Settings::default();
+        let areas = areas(&settings).enumerate();
+        let differs = |area: &Area| {
+            let start = usize::from(area.y) * a.width;
+            let end = start + usize::from(area.height) * a.width;
+            a.pixels[start..end] != b.pixels[start..end]
+        };
+        let differing = areas.filter(|(_, area)| differs(area));
+        differing.map(|(row, _)| row).collect()
+    }
+
+    #[test]
+    fn each_built_in_family_is_listed_in_its_own_font() {
+        let names = ["Amaron", "Literata", "Source Serif 4"];
+        for shown in names {
+            let both = with_plain(&names, shown, Path::new(""));
+            assert_eq!(differing_rows(&both), [1, 2], "{shown}");
+        }
+    }
+
+    #[test]
+    fn an_own_family_is_listed_in_its_own_font() {
+        let folder = otherata("variable", |font| font);
+        for shown in ["Amaron", "Otherata"] {
+            let both = with_plain(&["Amaron", "Otherata"], shown, &folder.0);
+            assert_eq!(differing_rows(&both), [1], "{shown}");
+        }
+    }
+
+    /// The bold font of this static family has smaller letters than Amaron,
+    /// and the others are as Amaron.
+    #[test]
+    fn the_current_row_of_a_static_family_is_in_its_bold_font() {
+        let mut files = AMARON.map(|font| renamed(font, "Amaron", "Ownfnt"));
+        files[2] = with_units_per_em(&files[2], 2000);
+        let bold = Family::variable(files[2].clone(), files[2].clone()).unwrap();
+        let expected = drawn_name("Ownfnt", bold, BOLD, Settings::default());
+        let names = ["1.ttf", "2.ttf", "3.ttf", "4.ttf"];
+        let files: Vec<(&str, &[u8])> = names
+            .into_iter()
+            .zip(files.each_ref().map(|f| &f[..]))
+            .collect();
+        let folder = Folder::new("static", &files);
+        let not_shown = with_plain(&["Ownfnt"], "Amaron", &folder.0);
+        assert_eq!(differing_rows(&not_shown), [0; 0]);
+        let names = ["Ownfnt".to_owned()];
+        let list = fonts(&names, 0, "Ownfnt", &folder.0);
+        assert!(list.rows[0].name.as_deref() == Some(&expected));
+    }
+
+    #[test]
+    fn what_cannot_be_drawn_in_its_own_font_is_in_amaron() {
+        let book = crate::session::BOOK_FONTS;
+        let cut = |font: Vec<u8>| font[..font.len() - 100].to_vec();
+        for (why, folder) in [
+            ("cut", otherata("cut", cut)),
+            (
+                "broken",
+                otherata("broken", |font| with_glyphs(&font, None)),
+            ),
+            (
+                "no letters",
+                otherata("letters", |font| without_letters(&font)),
+            ),
+            ("no folder", Folder::new("none", &[])),
+        ] {
+            let both = with_plain(&[book, "Otherata"], "Amaron", &folder.0);
+            assert_eq!(differing_rows(&both), [], "{why}");
+        }
+    }
+
+    #[test]
+    fn the_names_are_not_read_again_for_a_redraw() {
+        let folder = otherata("redraw", |font| font);
+        let names = ["Otherata".to_owned()];
+        let list = fonts(&names, 0, "Otherata", &folder.0);
+        let first = drawn(&list);
+        fs::remove_dir_all(&folder.0).unwrap();
+        assert!(drawn(&list) == first);
+    }
+
+    /// As when the user turns the list and turns it back.
+    #[test]
+    fn a_screen_seen_before_is_not_read_again() {
+        let folder = otherata("seen", |font| font);
+        let mut names = vec!["Otherata".to_owned()];
+        names.resize(ROWS, "Amaron".to_owned());
+        // Alone on the second screen, in the row that Otherata has on the first.
+        names.push("Literata".to_owned());
+        let mut previews = Previews::new(&folder.0);
+        let mut screen = |number| {
+            let settings = Settings::default();
+            drawn(&List::fonts(
+                &names,
+                number,
+                "Amaron",
+                &mut previews,
+                settings,
+            ))
+        };
+        let first = screen(0);
+        let second = screen(1);
+        let alone = drawn(&fonts(&names[ROWS..], 0, "Amaron", Path::new("")));
+        assert_eq!(differing_rows(&[second, alone]), [0; 0]);
+        fs::remove_dir_all(&folder.0).unwrap();
+        assert!(screen(0) == first);
+    }
+
+    /// Fonts with letters that are much taller than a row, and so wide that the
+    /// name is cut.
+    #[test]
+    fn a_name_stays_inside_its_row() {
+        let settings = Settings::default();
+        for units in [250, 100] {
+            let folder = otherata(&format!("tall-{units}"), |font| {
+                with_units_per_em(&font, units)
+            });
+            let names = ["Amaron", "Otherata", "Amaron"];
+            let [own, plain] = with_plain(&names, "Otherata", &folder.0);
+            let row = areas(&settings).nth(1).unwrap();
+            let right = settings.screen.width - ui::side(&settings);
+            let mut differing = 0;
+            for (at, (a, b)) in own.pixels.iter().zip(&plain.pixels).enumerate() {
+                if a != b {
+                    let (x, y) = ((at % own.width) as u16, (at / own.width) as u16);
+                    assert!(x >= CURRENT_BAR && x < right + ROW / 2, "{units}: {x}");
+                    assert!(y >= row.y && y < row.y + ROW - LINE, "{units}: {y}");
+                    differing += 1;
+                }
+            }
+            assert!(differing > 0);
+        }
+    }
 
     fn chapters(levels: &[u8]) -> Vec<Chapter> {
         let chapter = |(item, &level): (usize, &u8)| Chapter {
@@ -434,7 +735,7 @@ mod tests {
     #[test]
     fn lists_the_families_over_several_screens_and_marks_the_shown_one() {
         let names: Vec<String> = (0..15).map(|number| format!("Family {number}")).collect();
-        let second = List::fonts(&names, List::screen_of(13), "Family 13");
+        let second = fonts(&names, List::screen_of(13), "Family 13", Path::new(""));
         assert_eq!((second.screens, second.screen), (2, 1));
         let rows: Vec<_> = second
             .rows

@@ -38,6 +38,14 @@ pub struct Painter {
 }
 
 impl Painter {
+    /// For a few words that are drawn once, such as a name in the list of
+    /// fonts. Only the needed image of each glyph is made, and none is kept.
+    pub(crate) fn for_few_words() -> Self {
+        Painter {
+            glyphs: GlyphCache::keeping_none(),
+        }
+    }
+
     /// Replaces what is in the image with a page. `thickness` is the one of
     /// the settings, the shaper is the one that made the page, and `read`
     /// gets the file of a picture.
@@ -253,6 +261,28 @@ mod tests {
             assert!((bold.1 - thin.1).abs() < 0.05);
             assert!((bold.2 - thin.2).abs() < 0.05);
         }
+    }
+
+    #[test]
+    fn a_painter_for_few_words_draws_the_same() {
+        let mut shaper = shaper();
+        let face = shaper.load(FACE);
+        let id = shaper.word(face, "H").glyphs[0].id;
+        // Twice the same letter, at two of the positions in a pixel.
+        let places = [at(2, 40), (40 * PIXEL + PIXEL / 2, 40 * PIXEL)];
+        let run = GlyphRun {
+            face: FACE,
+            size: 40 * PIXEL,
+            glyphs: places.map(|(x, y)| Glyph { id, x, y }).into(),
+        };
+        let mut drawn = |mut painter: Painter| {
+            let mut image = GrayImage::new(SCREEN);
+            painter.add(std::slice::from_ref(&run), 2, &mut shaper, &mut image);
+            image
+        };
+        let kept = drawn(Painter::default());
+        assert_ne!(kept, GrayImage::new(SCREEN));
+        assert_eq!(drawn(Painter::for_few_words()), kept);
     }
 
     #[test]

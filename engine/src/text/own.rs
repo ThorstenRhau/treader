@@ -7,12 +7,13 @@ use std::io;
 use std::os::unix::fs::FileExt;
 use std::path::{Path, PathBuf};
 
+use harfrust::font::Source;
 use skrifa::Tag;
 use skrifa::raw::tables::{fvar::Fvar, name::Name, os2::Os2, os2::SelectionFlags};
 use skrifa::raw::types::NameId;
 use skrifa::raw::{FontData, FontRead, FontRef, TableProvider};
 
-use super::font::{Family, built_in};
+use super::font::{Family, built_in, literata, source_serif};
 
 /// A file with a font.
 struct FontFile {
@@ -47,17 +48,50 @@ pub fn with_family(name: &str, folder: &Path) -> Result<(Vec<Family>, usize), St
 /// user's own from `folder` in alphabetical order. An own one is there if it
 /// has all its styles, also if a file of it turns out to be damaged.
 pub fn families(folder: &Path) -> Vec<String> {
-    let files = fonts_in(folder).unwrap_or_default();
-    let mut own: Vec<&String> = files.iter().map(|file| &file.names[0]).collect();
-    own.sort_by_cached_key(|name| (name.to_lowercase(), name.to_string()));
-    own.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
-    let mut names: Vec<String> = built_in().into_iter().map(|family| family.name).collect();
-    own.retain(|name| {
-        let is_built_in = names.iter().any(|other| other.eq_ignore_ascii_case(name));
-        !is_built_in && styles(&files, name).is_some()
-    });
-    names.extend(own.into_iter().cloned());
-    names
+    OwnFonts::find(folder).families()
+}
+
+/// The fonts in the user's folder, as one search of it found them.
+pub(crate) struct OwnFonts(Vec<FontFile>);
+
+impl OwnFonts {
+    pub(crate) fn find(folder: &Path) -> Self {
+        OwnFonts(fonts_in(folder).unwrap_or_default())
+    }
+
+    /// See [`families`].
+    pub(crate) fn families(&self) -> Vec<String> {
+        let files = &self.0;
+        let mut own: Vec<&String> = files.iter().map(|file| &file.names[0]).collect();
+        own.sort_by_cached_key(|name| (name.to_lowercase(), name.to_string()));
+        own.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
+        let mut names: Vec<String> = built_in().into_iter().map(|family| family.name).collect();
+        own.retain(|name| {
+            let is_built_in = names.iter().any(|other| other.eq_ignore_ascii_case(name));
+            !is_built_in && styles(files, name).is_some()
+        });
+        names.extend(own.into_iter().cloned());
+        names
+    }
+
+    /// The family to draw one of those names in, bold for the current one, or
+    /// None to draw it in Amaron. Of an own family only one upright file is
+    /// read, and none if it cannot be read or is damaged. The caller drops the
+    /// family before it asks for the next one.
+    pub(crate) fn preview(&self, name: &str, bold: bool) -> Option<Family> {
+        match name {
+            "Amaron" => return None,
+            "Literata" => return Some(literata()),
+            "Source Serif 4" => return Some(source_serif()),
+            _ => {}
+        }
+        let styles = styles(&self.0, name)?;
+        // A variable family has two files, and the upright one has all weights.
+        let file = styles[if bold && styles.len() == 4 { 2 } else { 0 }];
+        let font = Source::from(read_font(file).ok()?);
+        // It stands for the italic too, which a name does not need.
+        Family::variable(font.clone(), font)
+    }
 }
 
 /// What the files of a folder hold, without those that are no fonts.
@@ -109,16 +143,9 @@ fn own(name: &str, folder: &Path) -> Result<Family, String> {
 
     let mut hasher = DefaultHasher::new();
     let mut read = |file: &FontFile| {
-        let path = file.path.display();
-        if !file.whole {
-            return Err(format!("{path} is cut off"));
-        }
-        let bytes = fs::read(&file.path).map_err(|error| format!("{path}: {error}"))?;
+        let bytes = read_font(file)?;
         bytes.hash(&mut hasher);
-        match counts_its_glyphs(&bytes) {
-            true => Ok(bytes),
-            false => Err(format!("{path} is broken")),
-        }
+        Ok::<_, String>(bytes)
     };
     let family = match styles[..] {
         [upright, italic] => Family::variable(read(upright)?, read(italic)?),
@@ -133,6 +160,19 @@ fn own(name: &str, folder: &Path) -> Result<Family, String> {
     family.own = hasher.finish();
     family.name = styles[0].names[0].clone();
     Ok(family)
+}
+
+/// The bytes of a file whose font can be used. The error says why not.
+fn read_font(file: &FontFile) -> Result<Vec<u8>, String> {
+    let path = file.path.display();
+    if !file.whole {
+        return Err(format!("{path} is cut off"));
+    }
+    let bytes = fs::read(&file.path).map_err(|error| format!("{path}: {error}"))?;
+    match counts_its_glyphs(&bytes) {
+        true => Ok(bytes),
+        false => Err(format!("{path} is broken")),
+    }
 }
 
 /// Whether a font says that it has at least as many glyphs as it has widths.

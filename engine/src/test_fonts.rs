@@ -73,6 +73,15 @@ pub fn with_empty_glyph(font: &[u8], glyph: u16) -> Vec<u8> {
     font
 }
 
+/// A font without its map from characters to glyphs, so that it has no letter
+/// of any text.
+pub fn without_letters(font: &[u8]) -> Vec<u8> {
+    let (record, _) = table(font, b"cmap");
+    let mut font = font.to_vec();
+    font[record..record + 4].copy_from_slice(b"gone");
+    font
+}
+
 /// Where the record of a table is, and where the table starts.
 fn table(font: &[u8], tag: &[u8; 4]) -> (usize, usize) {
     let records = font[12..].as_chunks::<16>().0;

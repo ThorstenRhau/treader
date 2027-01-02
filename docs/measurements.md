@@ -1343,6 +1343,29 @@ about [30 times](#the-factors-measured), and drawing a page of text about 60.
 - `libtreader_engine.so`, stripped, is 9,256,140 bytes and `libtreader.so`
   37,640.
 
+## The names in the list of fonts, 2027-01-02
+
+The list of fonts now draws each name in its own font, so the time to open it
+above, from 2026-12-28, no longer holds. On the Mac, an Apple M4 Pro, from a
+release build and a throwaway test, at the Clara's screen size. Medians of 300
+runs.
+
+| One screen of 13 own families          |       The Mac |     Clara, estimated |
+| -------------------------------------- | ------------: | -------------------: |
+| Search the folder and prepare the list |        1.8 ms |         50 to 120 ms |
+| The same screen again                  | under 0.01 ms |         not measured |
+
+- The families were made up for the test, from fonts of macOS and renamed
+  built-in ones. Preparing the screen reads one file of each, 10.4 MB together,
+  and 0.2 MB of tables in the search.
+- All files were in the system's cache. The first read from storage is not
+  measured, and on a device it may well be the larger part.
+- The estimate is the Mac's time by the
+  [factors measured](#the-factors-measured), 28 to 66. Nothing here is measured
+  on a device.
+- The list works on the Clara since 2027-01-02, and the user finds it fast
+  enough, also when it first opens after a restart.
+
 ## Line spacing, 2026-12-28
 
 The range of the line spacing in the [Layout panel](design.md#the-layout-panel),

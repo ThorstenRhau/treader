@@ -37,6 +37,9 @@ pub struct GlyphCache {
     fonts: Vec<CachedFont>,
     bytes: usize,
     rasterizer: Rasterizer,
+    keeps_none: bool,
+    /// The last image, if none are kept.
+    last: Option<Coverage>,
 }
 
 /// The glyphs of one face at one size and thickness.
@@ -58,6 +61,14 @@ struct CachedFont {
 type Letter = [Coverage; POSITIONS];
 
 impl GlyphCache {
+    /// Makes only the asked position of a glyph, each time anew.
+    pub fn keeping_none() -> Self {
+        GlyphCache {
+            keeps_none: true,
+            ..GlyphCache::default()
+        }
+    }
+
     /// Loads a font if necessary, and returns its place for
     /// [`image`](Self::image).
     pub fn font(&mut self, face: Face, size: Unit, thickness: u8, shaper: &mut Shaper) -> usize {
@@ -72,7 +83,10 @@ impl GlyphCache {
         place.unwrap_or_else(|| {
             let is_slanted = shaper.is_slanted(face);
             let font = shaper.font(face);
-            let count = font.num_glyphs() as usize;
+            let count = match self.keeps_none {
+                true => 0,
+                false => font.num_glyphs() as usize,
+            };
             self.bytes += count * size_of::<Option<Box<Letter>>>();
             let pixels = size as f32 / PIXEL as f32;
             let scaler = ScalerFont::unhinted(font, Some(pixels));
@@ -95,24 +109,37 @@ impl GlyphCache {
     /// [`font`](Self::font).
     pub fn image(&mut self, font: usize, glyph: u16, position: usize) -> &Coverage {
         let font = &mut self.fonts[font];
-        let letter = font.letters[glyph as usize].get_or_insert_with(|| {
-            let slant = font.is_slanted;
-            let mut outline = outline(&font.scaler, &font.heights, slant, glyph, font.thickness);
+        let (scaler, heights) = (&font.scaler, &font.heights);
+        let (slant, thickness) = (font.is_slanted, font.thickness);
+        let united = || {
+            let mut outline = outline(scaler, heights, slant, glyph, thickness);
             outline.unite();
-            let letter: Letter = std::array::from_fn(|position| {
-                let shift = position as f32 / POSITIONS as f32;
-                let mut image = self.rasterizer.draw(&outline, shift);
-                for pixel in &mut image.pixels {
-                    *pixel = INK[*pixel as usize];
-                }
-                image
-            });
+            outline
+        };
+        if self.keeps_none {
+            let image = ink(&mut self.rasterizer, &united(), position);
+            return self.last.insert(image);
+        }
+        let letter = font.letters[glyph as usize].get_or_insert_with(|| {
+            let outline = united();
+            let letter: Letter =
+                std::array::from_fn(|position| ink(&mut self.rasterizer, &outline, position));
             let pixels = letter.iter().map(|image| image.pixels.len());
             self.bytes += size_of::<Letter>() + pixels.sum::<usize>();
             Box::new(letter)
         });
         &letter[position]
     }
+}
+
+/// The ink of an outline at one of the [`POSITIONS`].
+fn ink(rasterizer: &mut Rasterizer, outline: &Outline, position: usize) -> Coverage {
+    let shift = position as f32 / POSITIONS as f32;
+    let mut image = rasterizer.draw(outline, shift);
+    for pixel in &mut image.pixels {
+        *pixel = INK[*pixel as usize];
+    }
+    image
 }
 
 /// How far thickness moves each edge of a glyph, in pixels.

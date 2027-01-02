@@ -17,7 +17,7 @@ use crate::test_epub::TestEpub;
 use crate::test_fonts::{LITERATA, SOURCE_SERIF};
 use crate::text::{Family, amaron, literata};
 use crate::ui::found::{self, Bar};
-use crate::ui::list::{self, List};
+use crate::ui::list::{self, List, Previews};
 use crate::ui::menu::{self, Pages};
 use crate::ui::pad::{self, Key, Pad};
 use crate::ui::{Canvas, definition, keyboard, look, notice, progress};
@@ -257,7 +257,8 @@ fn the_font_list() {
         .into();
     names.extend((1..=12).map(|number| format!("Own family {number}")));
     let settings = Settings::default();
-    let list = List::fonts(&names, 0, "Source Serif 4");
+    let mut previews = Previews::new(Path::new(""));
+    let list = List::fonts(&names, 0, "Source Serif 4", &mut previews, settings);
     let image = GrayImage::new(settings.screen);
     check_ui("fonts.png", settings, image, |canvas| {
         list::draw(&list, canvas);

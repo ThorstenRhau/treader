@@ -1,12 +1,14 @@
 //! The test that all that tReader draws around a book has room on the screens of
 //! the three devices. The places are those that the parts draw at: the canvas
-//! records each button and each line of words.
+//! records each button and each line of words, and the ink of words that were
+//! drawn ahead as an image.
 
 use std::cell::RefCell;
+use std::path::Path;
 
 use super::found::{self, Bar};
 use super::keyboard::{self, Keyboard};
-use super::list::List;
+use super::list::{List, Previews};
 use super::menu::{self, Pages};
 use super::note::{self, Note};
 use super::pad::{self, Key, Pad};
@@ -21,6 +23,7 @@ use crate::places::Bookmark;
 use crate::reader::Place;
 use crate::search::{Found, Match};
 use crate::settings::Settings;
+use crate::test_fonts::with_units_per_em;
 use crate::text::{Shaper, amaron};
 
 /// The least room between words and the edge of their button, and between words
@@ -88,6 +91,29 @@ impl Words {
             top: baseline - size * 3 / 4,
             bottom: baseline + size / 4,
         };
+        let words = words.to_owned();
+        Words { words, bounds }
+    }
+
+    /// Words that were drawn ahead into an image, which is put with its corner
+    /// at `x` and `y`. Their bounds are those of their ink.
+    pub(super) fn of_image(words: &str, image: &GrayImage, x: u16, y: u16) -> Self {
+        let mut bounds = Bounds {
+            left: i32::MAX,
+            right: i32::MIN,
+            top: i32::MAX,
+            bottom: i32::MIN,
+        };
+        let ink = image.pixels.iter().enumerate();
+        for (at, _) in ink.filter(|&(_, &pixel)| pixel < 255) {
+            let column = i32::from(x) + (at % image.width) as i32;
+            let row = i32::from(y) + (at / image.width) as i32;
+            bounds.left = bounds.left.min(column);
+            bounds.right = bounds.right.max(column + 1);
+            bounds.top = bounds.top.min(row);
+            bounds.bottom = bounds.bottom.max(row + 1);
+        }
+        assert!(bounds.left < bounds.right, "{words:?} has no ink");
         let words = words.to_owned();
         Words { words, bounds }
     }
@@ -396,7 +422,17 @@ fn lists(settings: Settings) -> Vec<Part> {
         list("bookmarks-middle", marked(&bookmarks, 1, false)),
         list("no-bookmarks", marked(&[], 0, true)),
         list("no-bookmarks-without-contents", marked(&[], 0, false)),
-        list("fonts", List::fonts(&names, 1, "Own family 15")),
+        list("fonts", {
+            let mut previews = Previews::new(Path::new(""));
+            List::fonts(&names, 1, "Own family 15", &mut previews, settings)
+        }),
+        // Names in their own fonts, one with letters so large that it is cut.
+        list("fonts-drawn", {
+            let wide = list::tests::otherata("fits", |font| with_units_per_em(&font, 100));
+            let names = ["Literata", "Source Serif 4", "Otherata"].map(String::from);
+            let mut previews = Previews::new(&wide.0);
+            List::fonts(&names, 0, "Literata", &mut previews, settings)
+        }),
     ]
 }
 

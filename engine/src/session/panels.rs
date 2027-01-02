@@ -13,7 +13,7 @@ use crate::reader::Place;
 use crate::ui::definition::{self, Definition};
 use crate::ui::found::{self, Bar};
 use crate::ui::keyboard::{self, Keyboard};
-use crate::ui::list::{self, List};
+use crate::ui::list::{self, List, Previews};
 use crate::ui::menu::{self, Choice, Pages};
 use crate::ui::note::{self, Note};
 use crate::ui::pad::{self, Key, Pad};
@@ -32,8 +32,9 @@ pub(super) enum Panel {
     Match(Bar),
     /// One of the two tabs of the settings.
     Look(look::Info),
-    /// With the names of the families in the list.
-    Fonts(List, Vec<String>),
+    /// With the names of the families in the list, and what is kept to draw
+    /// them.
+    Fonts(List, Vec<String>, Previews),
     /// With the link that leads to the note.
     Note(Note, PageLink),
     /// Of a word, as the program around the engine found it in a
@@ -96,7 +97,9 @@ impl Session {
             (Panel::Matches(list), gesture) => self.touch_matches(list, gesture),
             (Panel::Match(bar), Gesture::Tap(at)) => self.tap_bar(bar, at),
             (Panel::Look(info), Gesture::Tap(at)) => self.tap_look(info, at),
-            (Panel::Fonts(list, names), gesture) => self.touch_fonts(list, names, gesture),
+            (Panel::Fonts(list, names, previews), gesture) => {
+                self.touch_fonts(list, names, previews, gesture)
+            }
             // Only a tap on the page above it closes it.
             (Panel::Definition(definition), Gesture::Tap(at)) => {
                 match definition::hit(&definition, &self.reader.settings(), at) {
@@ -214,9 +217,11 @@ impl Session {
             Some(look::Choice::More(setting)) if setting.step(&mut settings, true) => {}
             Some(look::Choice::Flip(switch)) => switch.flip(&mut settings),
             Some(look::Choice::Fonts) => {
-                let names = self.families();
+                let previews = Previews::new(self.own_fonts());
+                let names = self.with_book_fonts(previews.families());
                 let shown = names.iter().position(|name| name == self.font());
-                return self.show_fonts(names, List::screen_of(shown.unwrap_or(0)));
+                let screen = List::screen_of(shown.unwrap_or(0));
+                return self.show_fonts(names, previews, screen);
             }
             Some(look::Choice::Other) => {
                 return match info {
@@ -237,16 +242,24 @@ impl Session {
         }
     }
 
-    fn touch_fonts(&mut self, list: List, names: Vec<String>, gesture: Gesture) -> Answer {
+    fn touch_fonts(
+        &mut self,
+        list: List,
+        names: Vec<String>,
+        previews: Previews,
+        gesture: Gesture,
+    ) -> Answer {
         let unreadable = match self.choice(&list, gesture) {
             Some(list::Choice::Row(number)) => {
                 let name = &names[number];
                 (!self.choose_font(name)).then(|| name.clone())
             }
-            Some(list::Choice::Screen(screen)) => return self.show_fonts(names, screen),
+            Some(list::Choice::Screen(screen)) => {
+                return self.show_fonts(names, previews, screen);
+            }
             // The list of fonts leads to no other one.
             Some(list::Choice::Close | list::Choice::Other) => None,
-            None => return self.keep(Panel::Fonts(list, names)),
+            None => return self.keep(Panel::Fonts(list, names, previews)),
         };
         self.show_text(unreadable);
         // The list covered the page, so the screen is cleaned, as when the menu
@@ -261,9 +274,10 @@ impl Session {
     }
 
     /// Shows a screen of the list of font families.
-    fn show_fonts(&mut self, names: Vec<String>, screen: usize) -> Answer {
-        let list = List::fonts(&names, screen, self.font());
-        self.show(Panel::Fonts(list, names))
+    fn show_fonts(&mut self, names: Vec<String>, mut previews: Previews, screen: usize) -> Answer {
+        let settings = self.reader.settings();
+        let list = List::fonts(&names, screen, self.font(), &mut previews, settings);
+        self.show(Panel::Fonts(list, names, previews))
     }
 
     /// The page number of a chapter in the contents. One in a last file that
@@ -316,7 +330,7 @@ impl Session {
                         Panel::Contents(list)
                         | Panel::Bookmarks(list)
                         | Panel::Matches(list)
-                        | Panel::Fonts(list, _),
+                        | Panel::Fonts(list, ..),
                     ) => list::draw(list, canvas),
                     Some(Panel::Keyboard(keyboard)) => keyboard::draw(keyboard, canvas),
                     Some(Panel::Match(bar)) => found::draw(bar, canvas),
@@ -392,7 +406,7 @@ mod tests {
     use crate::session::BOOK_FONTS;
     use crate::settings::{Margins, Settings};
     use crate::test_epub::TestEpub;
-    use crate::test_fonts::{AMARON, LITERATA, renamed};
+    use crate::test_fonts::{AMARON, LITERATA, renamed, with_glyphs};
 
     const CLOSE_BOOK: (i32, i32) = (964, 1340);
     const GO_TO_PAGE: (i32, i32) = (536, 1340);
@@ -1366,7 +1380,7 @@ mod tests {
 
         open_text(&mut session);
         assert_eq!(session.tap_at(FONT), Answer::Page);
-        let Some(Panel::Fonts(_, names)) = &session.panel else {
+        let Some(Panel::Fonts(_, names, _)) = &session.panel else {
             panic!("no list of fonts");
         };
         assert_eq!(names, &["Amaron", "Literata", "Source Serif 4", "Otherata"]);
@@ -1388,6 +1402,52 @@ mod tests {
         assert_eq!(session.tap_at(OUTSIDE), Answer::Flash);
         assert_eq!(session.reader.place(), place);
         assert!(session.page() == page);
+    }
+
+    #[test]
+    fn the_list_of_fonts_reads_the_own_fonts_folder() {
+        let test = Test::new(&[&text(90)]);
+        let [upright, italic] = LITERATA.map(|font| renamed(font, "Literata", "Otherata"));
+        test.add_font("upright.ttf", &upright);
+        test.add_font("italic.ttf", &italic);
+        let mut session = open(&test);
+        test.keep_choices(&mut session);
+        open_text(&mut session);
+        session.tap_at(FONT);
+        let own = session.page().to_vec();
+        session.tap_at(CLOSE);
+
+        // Damaged, so that its name is in Amaron.
+        test.add_font("upright.ttf", &with_glyphs(&upright, None));
+        session.tap_at(FONT);
+        assert!(session.page() != own);
+    }
+
+    #[test]
+    fn the_own_fonts_folder_is_searched_once_for_an_open_list() {
+        let test = Test::new(&[&text(90)]);
+        // With the built-in ones, one more family than a screen has rows. The
+        // first own one does not look like Amaron.
+        let [upright, italic] = LITERATA.map(|font| renamed(font, "Literata", "Aiterata"));
+        test.add_font("upright.ttf", &upright);
+        test.add_font("italic.ttf", &italic);
+        for number in 0..10 {
+            for (style, font) in AMARON.iter().enumerate() {
+                let font = renamed(font, "Amaron", &format!("Ownf{number:02}"));
+                test.add_font(&format!("{number}-{style}.ttf"), &font);
+            }
+        }
+        let mut session = open(&test);
+        test.keep_choices(&mut session);
+        open_text(&mut session);
+        session.tap_at(FONT);
+        let first = session.page().to_vec();
+        assert_eq!(session.tap_at(AFTER), Answer::Page);
+        assert!(session.page() != first);
+
+        std::fs::remove_dir_all(test.choices().with_file_name("fonts")).unwrap();
+        assert_eq!(session.tap_at(BEFORE), Answer::Page);
+        assert!(session.page() == first);
     }
 
     /// A book with text in a family that it carries, which is this file.
@@ -1423,7 +1483,7 @@ mod tests {
 
         open_text(&mut session);
         session.tap_at(FONT);
-        let Some(Panel::Fonts(_, names)) = &session.panel else {
+        let Some(Panel::Fonts(_, names, _)) = &session.panel else {
             panic!("no list of fonts");
         };
         let entry = "Book\u{2019}s fonts";

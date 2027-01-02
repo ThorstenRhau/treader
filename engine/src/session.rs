@@ -372,7 +372,12 @@ impl Session {
     /// The names of the fonts that the user can choose: the families, and first
     /// [`BOOK_FONTS`] if the book carries fonts.
     pub fn families(&self) -> Vec<String> {
-        let mut names = text::families(self.own_fonts());
+        self.with_book_fonts(text::families(self.own_fonts()))
+    }
+
+    /// The families that can be used, with [`BOOK_FONTS`] first if the book
+    /// carries fonts.
+    fn with_book_fonts(&self, mut names: Vec<String>) -> Vec<String> {
         if self.reader.has_book_fonts() {
             names.insert(0, BOOK_FONTS.to_owned());
         }
