@@ -293,8 +293,8 @@ and `libnickel` on the Clara, InkView and SQLite on the PocketBooks. Read on
 | Device   | Newest     | The version that tReader was made with                          |
 | -------- | ---------- | --------------------------------------------------------------- |
 | Clara BW | 4.46.23852 | 4.46.23852. Runs on major 4 only                                |
-| Era Lite | 6.11.2124  | Runs on major 6 only. The installed version is not recorded     |
-| Q        | 7.0.284    | Runs on major 7 only. 7.0.284 is from its manual                |
+| Era Lite | 6.11.2124  | 6.11.2124. Runs on major 6 only                                 |
+| Q        | 7.0.284    | 7.0.284. Runs on major 7 only                                   |
 
 ```sh
 # Clara BW

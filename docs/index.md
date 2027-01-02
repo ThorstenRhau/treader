@@ -1,5 +1,7 @@
 # Documentation
 
+- [tReader for developers](developers.md): the speed on the three readers, how
+  the engine and its hosts work, and how to build from source.
 - [Design](design.md): what tReader does and how, on the Clara and the
   PocketBooks, the approved decisions, and what is still to build or try.
 - [History](history.md): the gate for the prototype, the steps after it, the plan

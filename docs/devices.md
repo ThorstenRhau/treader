@@ -305,11 +305,11 @@ Both screens have 300 dpi, by their manuals.
 - Buttons: page forward, page back, Home and menu or power
   ([manual][era-manual]). In Kobalt the upper page button is forward and the
   lower one back.
-- Firmware 6.x. Public reports show 6.11.2124 **[P]**. The version on the user's
-  device is not recorded. glibc is 2.41 from firmware 6.11, and 6.10 would have
-  2.39 **[P]**. Public examples of the version text that InkView gives are
-  `U710.6.10.3462`, in a log in a KOReader issue, and `U710.6.11.2124`, in a
-  report on MobileRead (read 2026-12-30) **[P]**.
+- Firmware 6.11.2124 on the user's device (the user, 2027-01-02). glibc is 2.41
+  from firmware 6.11, and 6.10 would have 2.39 **[P]**. Public examples of the
+  version text that InkView gives are `U710.6.10.3462`, in a log in a KOReader
+  issue, and `U710.6.11.2124`, in a report on MobileRead (read 2026-12-30)
+  **[P]**.
 - The kernel is 3.10.65, by `uname` on the user's device on 2026-12-30. The
   firmware file says the same, and a garbled line of the manual 4.9.56.
 - Read on the device on 2026-12-30: two cores with CPU part 0xc07, a
