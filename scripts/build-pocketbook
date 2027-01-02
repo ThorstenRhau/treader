@@ -27,7 +27,9 @@ export TREADER_VERSION
 # A panic is written into the log with the file it is from, which for a crate
 # is under the home folder and so names the user of this computer.
 remap="--remap-path-prefix=$HOME=/home"
-RUSTFLAGS="-C target-cpu=cortex-a7 $remap" \
+# No link-time optimization for the Era Lite: with it, the text size came out as
+# "+0", see "Building" in docs/devices.md.
+CARGO_PROFILE_RELEASE_LTO=false RUSTFLAGS="-C target-cpu=cortex-a7 $remap" \
   cargo zigbuild --release --locked -p pocketbook --target arm-unknown-linux-gnueabi.2.41
 RUSTFLAGS="-C target-cpu=cortex-a55 $remap" \
   cargo zigbuild --release --locked -p pocketbook --target armv7-unknown-linux-gnueabihf.2.41 \

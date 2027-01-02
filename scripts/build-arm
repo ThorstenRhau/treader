@@ -15,7 +15,8 @@ remap="--remap-path-prefix=$HOME=/home"
 
 RUSTFLAGS="-C target-cpu=cortex-a53 -C link-arg=-Wl,-T,$PWD/scripts/clara.ld $remap" \
   cargo zigbuild --release --locked --target armv7-unknown-linux-gnueabihf.2.19
-RUSTFLAGS="-C target-cpu=cortex-a7 $remap" \
+# Without link-time optimization, as in scripts/build-pocketbook.
+CARGO_PROFILE_RELEASE_LTO=false RUSTFLAGS="-C target-cpu=cortex-a7 $remap" \
   cargo zigbuild --release --locked --target arm-unknown-linux-gnueabi.2.41
 # The Q has the target of the Clara with other flags, so it has a target folder
 # of its own.

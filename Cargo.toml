@@ -7,7 +7,8 @@ resolver = "3"
 simplecss = { path = "vendor/simplecss" }
 
 # One optimized unit for all crates. On the Mac, layout is 3.5% faster and the
-# programs are 6 to 9% smaller than without, see docs/measurements.md.
+# programs are 6 to 9% smaller than without, see docs/measurements.md. The build
+# scripts turn `lto` off for the Era Lite, see "Building" in docs/devices.md.
 [profile.release]
 lto = "fat"
 codegen-units = 1

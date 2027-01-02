@@ -2952,6 +2952,8 @@ at spine item 0, page 10:
   the package of `v0.4.0`. `libtreader.so` is the same, byte for byte.
 - A clean build of the engine's examples takes 30 s instead of 12 s.
 - The times are not measured on a device.
+- The Era Lite is built without it since later that day, because its text size
+  [came out as `+0`](devices.md#building).
 
 `target-cpu` also switches NEON on, although the target
 `armv7-unknown-linux-gnueabihf` has it off: a loop over bytes became NEON code

@@ -282,7 +282,9 @@ and once saw a part of a definition turn late. By later that day the user had
 not seen it again.
 
 Both readers have had the tagged versions from `v0.2.0` to `v0.4.0`, except
-`v0.3.2`, and have `v0.4.0` since 2027-01-01. All of them work **[T]**.
+`v0.3.2`, and have had `v0.4.0` since 2027-01-01. All of them work **[T]**.
+`v0.5.0` followed on 2027-01-02, and on the Era Lite it
+[shows a wrong text size](#building), so it has no release on GitHub.
 
 Each copy of 2026-12-30 with `cp -X` left a `._` file beside each of the three
 files, on both readers **[T]**. `treader-setup` and the commands of the
@@ -419,6 +421,17 @@ only the `libc` crate:
 - Without `target-cpu`, the soft-float build calls library functions for
   floating point. With `cortex-a7` it uses the floating-point unit and keeps the
   soft-float way of passing arguments.
+
+Do not use link-time optimization for the soft-float build of the Era Lite. The
+standard library comes compiled without the floating-point unit, and our code
+with `cortex-a7` uses it. Full link-time optimization merges the two, and then a
+number can be passed in `s0` to a function that reads it from `r1`. In `v0.5.0`
+this happened with the text size: the settings showed `+0` for every size, and
+`settings.txt` got `size pt = +0`, which tReader ignores at the next start (the
+user and the mounted drive, 2027-01-02) **[T]**. The registers were read in the
+code of the same build with its symbols, and without link-time optimization that
+code is right. The Clara and the Q have the hard-float target, where both parts
+use the same registers. The tests on the Mac cannot see this fault.
 
 ## CI and SHA-256
 
