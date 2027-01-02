@@ -72,7 +72,8 @@ The Clara takes the file in after the eject: after the first install on
 
 - It has run there since 2026-12-28. The Clara has had each tagged version from
   `v0.2.0` to `v0.4.0`, and has `v0.4.0` since 2027-01-01. All of them work
-  **[T]**. The user's dictionary is in `.adds/treader/dictionary/en-en/`.
+  **[T]**. A trial build with full link-time optimization works there since
+  2027-01-02 **[T]**. The user's dictionary is in `.adds/treader/dictionary/en-en/`.
 - An update installs also when an old `.kobo/._KoboRoot.tgz` is there **[T]**.
 - While the drive is connected, macOS can make `.kobo/._KoboReader.sqlite`, which
   holds only the attribute `com.apple.provenance` and does no harm.

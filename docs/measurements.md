@@ -1147,7 +1147,8 @@ their time in layout.
   all three colors of the whole picture in memory. No cover here is twice the
   size of the page or more, so 1/2 and 1/4 never apply.
 - **One codegen unit and full link-time optimization:** the same time for
-  decoding on the Mac.
+  decoding on the Mac. Taken on 2027-01-02 for
+  [layout and size](#link-time-optimization-2027-01-02).
 - **Faster scaling and dithering,** with windows of a fixed width and 16 pixels
   dithered at a time: the same pages pixel for pixel, scaling from 89 to 36 ms
   and dithering from 16 to 3 ms in the table above, and drawing the first pages
@@ -2908,3 +2909,29 @@ What v1.5.0 does not find:
   "vice versa": 5% of the missing words in small letters.
 - Halves of words that a scan divided, such as "tive", and foreign words. These
   need no entry.
+
+## Link-time optimization, 2027-01-02
+
+Full link-time optimization with one codegen unit, in the `Cargo.toml` of the
+workspace since that day. On the Mac, at `a9af636`, with the book of
+`scripts/long-chapter` in its text of that day. Medians of 259 rounds in turns
+for layout, and of every third round for drawing, which runs the `draw` example
+at spine item 0, page 10:
+
+| Work                   |  Without |     Full | Change | Thin, 16 units |
+| ---------------------- | -------: | -------: | -----: | -------------: |
+| First layout           | 18.41 ms | 17.76 ms |  -3.5% |          -0.9% |
+| New text size          |  3.90 ms |  3.84 ms |  -1.5% |          -0.3% |
+| Page, warm cache       | 0.071 ms | 0.070 ms |  -1.4% |           0.0% |
+| Page, empty cache      | 0.485 ms | 0.475 ms |  -2.0% |          -1.6% |
+
+- `libtreader_engine.so` for the Clara has 9,219,428 bytes, against 9,511,004 in
+  the package of `v0.4.0`. `libtreader.so` is the same, byte for byte.
+- A clean build of the engine's examples takes 30 s instead of 12 s.
+- The times are not measured on a device.
+
+`target-cpu` also switches NEON on, although the target
+`armv7-unknown-linux-gnueabihf` has it off: a loop over bytes became NEON code
+with each of the three CPUs that the build scripts name, and not with `generic`.
+So `-C target-feature=+neon` adds nothing. The standard library comes compiled
+without it.
