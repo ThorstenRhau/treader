@@ -1363,8 +1363,8 @@ runs.
 - The estimate is the Mac's time by the
   [factors measured](#the-factors-measured), 28 to 66. Nothing here is measured
   on a device.
-- The list works on the Clara since 2027-01-02, and the user finds it fast
-  enough, also when it first opens after a restart.
+- The list works on all three devices since 2027-01-02. On the Clara the user
+  finds it fast enough, also when it first opens after a restart.
 
 ## Line spacing, 2026-12-28
 

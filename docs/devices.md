@@ -71,9 +71,8 @@ The Clara takes the file in after the eject: after the first install on
 ### tReader on the Clara
 
 - It has run there since 2026-12-28. The Clara has had each tagged version from
-  `v0.2.0` to `v0.4.0`, and has `v0.4.0` since 2027-01-01. All of them work
-  **[T]**. A trial build with full link-time optimization works there since
-  2027-01-02 **[T]**. The user's dictionary is in `.adds/treader/dictionary/en-en/`.
+  `v0.2.0` to `v0.5.1`, and has `v0.5.1` since 2027-01-02. All of them work
+  **[T]**. The user's dictionary is in `.adds/treader/dictionary/en-en/`.
 - An update installs also when an old `.kobo/._KoboRoot.tgz` is there **[T]**.
 - While the drive is connected, macOS can make `.kobo/._KoboReader.sqlite`, which
   holds only the attribute `com.apple.provenance` and does no harm.
@@ -284,7 +283,9 @@ not seen it again.
 Both readers have had the tagged versions from `v0.2.0` to `v0.4.0`, except
 `v0.3.2`, and have had `v0.4.0` since 2027-01-01. All of them work **[T]**.
 `v0.5.0` followed on 2027-01-02, and on the Era Lite it
-[shows a wrong text size](#building), so it has no release on GitHub.
+[shows a wrong text size](#building), so it has no release on GitHub. Both have
+`v0.5.1` since later that day, and it works, with the right size on the Era Lite
+**[T]**.
 
 Each copy of 2026-12-30 with `cp -X` left a `._` file beside each of the three
 files, on both readers **[T]**. `treader-setup` and the commands of the
