@@ -1632,6 +1632,10 @@ covers](measurements.md#opening-a-book-for-the-first-time) **[T]**. gif builds
 for ARM and has only run on the Mac. zune-jpeg has NEON code for 64-bit ARM
 only **[S]**, so JPEG decoding will be slower here.
 
+zune-inflate was tried in the place of miniz_oxide on 2027-01-02 and not taken:
+on the Clara it [saves about 1 ms](measurements.md#inflate-2027-01-02) on a very
+long chapter and is slower on a cover **[T]**.
+
 - roxmltree reads all but 8 of 70,730 spine files in a real library **[T]**.
   We replace named entities such as `&nbsp;` before parsing. A malformed file is
   an error with a reason. A book that cannot be opened goes to Kobo's reader on

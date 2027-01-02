@@ -1162,6 +1162,10 @@ mod tests {
         let mut dict = fs::read(folder.file("dict.dz")).unwrap();
         assert_eq!(dict[18..20], [50, 0]);
         dict[18] = 60;
+        fs::write(folder.file("dict.dz"), &dict).unwrap();
+        assert_eq!(folder.look_up("leaf"), damaged);
+        // Or 40, less than they have.
+        dict[18] = 40;
         fs::write(folder.file("dict.dz"), dict).unwrap();
         assert_eq!(folder.look_up("leaf"), damaged);
         // One chunk, the last one, that is no deflate data.

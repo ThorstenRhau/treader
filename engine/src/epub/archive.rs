@@ -226,6 +226,69 @@ mod tests {
         assert_eq!(start, text.as_bytes()[..40]);
     }
 
+    /// A book whose last entry, `deflated`, has `text`, with another number at
+    /// `at` in its directory entry: 20 for the compressed size, 24 for the size.
+    fn claiming(text: &str, at: usize, change: impl Fn(u32) -> u32) -> TestEpub {
+        let epub = TestEpub::new(&[("stored", ""), ("deflated", text)]);
+        let mut bytes = std::fs::read(&epub.path).unwrap();
+        let at = at + bytes.windows(4).rposition(|w| w == b"PK\x01\x02").unwrap();
+        let number = change(u32_at(&bytes, at) as u32);
+        bytes[at..at + 4].copy_from_slice(&number.to_le_bytes());
+        TestEpub::from_bytes(&bytes)
+    }
+
+    #[test]
+    fn an_entry_that_holds_less_than_it_claims_is_filled_with_zeros() {
+        let text = "deflate me ".repeat(100);
+        let epub = claiming(&text, 24, |size| size + 1000);
+        let archive = Archive::open(&epub.path).unwrap();
+        let mut expected = text.into_bytes();
+        expected.resize(expected.len() + 1000, 0);
+
+        assert_eq!(archive.read("deflated").unwrap(), expected);
+        let start = archive.read_start("deflated", 1500).unwrap();
+        assert_eq!(start, expected[..1500]);
+    }
+
+    #[test]
+    fn a_cut_entry_is_damaged() {
+        let text = "deflate me ".repeat(1000);
+        for missing in [1, 10, 40] {
+            let epub = claiming(&text, 20, |size| size - missing);
+            let archive = Archive::open(&epub.path).unwrap();
+
+            assert!(matches!(archive.read("deflated"), Err(Error::Format(_))));
+        }
+    }
+
+    #[test]
+    fn reads_the_start_of_a_large_entry_from_the_start_of_its_input() {
+        // Text that deflates badly, so that most of the input is not read.
+        let mut seed = 1u32;
+        let text: String = (0..200_000)
+            .map(|_| {
+                seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                char::from(b'!' + (seed >> 24) as u8 % 90)
+            })
+            .collect();
+        let epub = claiming(&text, 24, |size| size);
+        let archive = Archive::open(&epub.path).unwrap();
+        for length in [100, 4096, 70_000] {
+            let start = archive.read_start("deflated", length).unwrap();
+            assert_eq!(start, text.as_bytes()[..length], "{length}");
+        }
+
+        // An input that ends before the start is whole.
+        let epub = claiming(&text, 20, |_| 1000);
+        let archive = Archive::open(&epub.path).unwrap();
+        assert!(matches!(
+            archive.read_start("deflated", 4096),
+            Err(Error::Format(_))
+        ));
+        let start = archive.read_start("deflated", 100).unwrap();
+        assert_eq!(start, text.as_bytes()[..100]);
+    }
+
     #[test]
     fn names_a_missing_entry() {
         let epub = TestEpub::new(&[]);

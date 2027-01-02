@@ -2935,3 +2935,44 @@ at spine item 0, page 10:
 with each of the three CPUs that the build scripts name, and not with `generic`.
 So `-C target-feature=+neon` adds nothing. The standard library comes compiled
 without it.
+
+## Inflate, 2027-01-02
+
+`zune-inflate` 0.2.56 against `miniz_oxide` 0.9.1, both with full link-time
+optimization, on the Mac. Medians, from a program outside the repository that
+inflates the same data with both in turns. The text is from the book of
+`scripts/long-chapter`, and the JPEG is one of the README's pictures, enlarged
+to 1800 x 2400 pixels. A trial build used the crate's `StreamingDecoder`:
+
+| Data          | `miniz_oxide` | `StreamingDecoder` | Times as fast | `DeflateDecoder` |
+| ------------- | ------------: | -----------------: | ------------: | ---------------: |
+| Text, 4 KB    |      0.008 ms |           0.009 ms |          0.86 |         0.007 ms |
+| Text, 40 KB   |      0.046 ms |           0.034 ms |          1.36 |         0.035 ms |
+| Text, 270 KB  |       0.44 ms |            0.21 ms |           2.1 |          0.28 ms |
+| JPEG, 0.83 MB |       1.55 ms |            1.31 ms |           1.2 |          1.59 ms |
+
+- All 5,367 chunks of the user's `en-en.dict.dz`, 313 MB, are the same bytes
+  with both. They took 0.30 s instead of 0.51 s.
+- Small data is slower: 1,000 bytes took 7.1 µs instead of 3.7 µs, and 16,000
+  bytes 14.5 µs instead of 18.6 µs, in another run with the text of this
+  repository's documents.
+- On a write-protected copy of the user's library, the examples `library` and
+  `layout` gave the same counts as at `a9af636`. With link-time optimization and
+  the new crates, they took 4 and 5 percent less time, in one run side by side.
+- A chapter takes well under a millisecond with either, so a book opens hardly
+  faster.
+
+On the Clara the same day, with the same program built for it, the gain is small
+and a cover is slower. The decoder keeps its bits in a `u64`, which may be why.
+So tReader keeps `miniz_oxide`:
+
+| Data          | `miniz_oxide` | `StreamingDecoder` | Times as fast |
+| ------------- | ------------: | -----------------: | ------------: |
+| Text, 4 KB    |      0.166 ms |           0.211 ms |          0.79 |
+| Text, 40 KB   |       1.09 ms |            0.91 ms |          1.19 |
+| Text, 270 KB  |       7.29 ms |            6.09 ms |          1.20 |
+| JPEG, 0.83 MB |      21.99 ms |           23.35 ms |          0.94 |
+
+The trial also showed that `zune-inflate` reads about 2 percent of the damaged
+streams that `miniz_oxide` refuses, as wrong text, and that after an error it
+copies what it inflated once more for a moment.
