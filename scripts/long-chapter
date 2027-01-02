@@ -13,7 +13,7 @@ trap 'rm -r "$folder"' EXIT
 cd "$folder"
 
 curl -sSfL -o text.txt https://www.gutenberg.org/cache/epub/145/pg145.txt
-echo "dc2e0107e6ae07e8e33da934b2ec4e8e600826a2e0cd48df265119cd02e5fb50  text.txt" |
+echo "927658614e4c39820771f4a3da4c698f3483618379121ea5bfe267e88621dbba  text.txt" |
   shasum -a 256 -c -
 
 mkdir META-INF
