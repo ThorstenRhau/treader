@@ -253,8 +253,8 @@ releases and the Clara needs a new trial.
 
 `.github/workflows/check.yml` pins `actions/checkout` by commit,
 `cargo-nextest` with a checksum, `rumdl` and the runner image. Rust there is
-the newest stable. On 2027-01-02 CI had `rumdl` 0.4.4 and `cargo-nextest`
-0.9.154, older than the Mac.
+the newest stable. Since 2027-01-02 CI has `rumdl` 0.5.0 and `cargo-nextest`
+0.9.155, the versions of the Mac.
 
 ```sh
 grep -nE 'uses:|runs-on|nextest-[0-9]|rumdl==' .github/workflows/check.yml
@@ -318,6 +318,12 @@ update on a device. Before or after one:
   Nickel ([what can go wrong](integration.md#what-can-still-go-wrong)). Check
   the symbols in `kobo/firmware-symbols` and the [hook](integration.md#hook)
   against the new firmware file.
+- Firmware 5 and 6 for the Clara BW are optional betas, which the address above
+  does not show. [Kobo's page][kobo-beta] named 6.1.286258 of 2026-12-10 as the
+  newest on 2027-01-02, and says that earlier ones lost books and notes. One
+  developer [reports][clara-fw6] that a Clara BW updated itself to 6.0. The user
+  stays on 4 for now (2027-01-02). NickelHook has an [open change][nh-qt6] for
+  Qt 6.
 - A new major version: tReader stands aside. Supporting it is new work:
   `BUILT_FOR` in `kobo/src/lib.rs` or `pocketbook/src/firmware.rs`, and much
   more for Qt 6 on Kobo.
@@ -328,3 +334,7 @@ NickelMenu is not needed to read. The package's check before an install and
 `measure.sh` are started through it. `gh api
 repos/pgaskin/NickelMenu/releases/latest --jq .tag_name` gave v0.6.0 on
 2027-01-02. The version on the Clara is not recorded.
+
+[kobo-beta]: https://help.kobo.com/hc/en-us/articles/43753873356055-Missing-books-reading-stats-or-notes-after-Kobo-software-update
+[clara-fw6]: https://github.com/dkuester/NickelInkSync/blob/HEAD/SCOPE.md
+[nh-qt6]: https://github.com/pgaskin/NickelHook/pull/15

@@ -21,12 +21,12 @@ jobs:
       - name: Install cargo-nextest and rumdl
         # The checksum is the one that GitHub shows for the file of the release.
         env:
-          NEXTEST: https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-0.9.154/cargo-nextest-0.9.154-x86_64-unknown-linux-gnu.tar.gz
-          NEXTEST_SHA256: 4168dffaa1d41dd9490c7027e4f59fe654d0a139cebcc96bf418d42c7c4b0e31
+          NEXTEST: https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-0.9.155/cargo-nextest-0.9.155-x86_64-unknown-linux-gnu.tar.gz
+          NEXTEST_SHA256: 57a03a92e0777006803c182d1008645f63970ee1a6ccba205f06ae9971d3ded3
         run: |
           curl -LsSf -o nextest.tar.gz "$NEXTEST"
           echo "$NEXTEST_SHA256  nextest.tar.gz" | sha256sum --check
           tar -xzf nextest.tar.gz -C ~/.cargo/bin
           rm nextest.tar.gz
-          pipx install rumdl==0.4.4
+          pipx install rumdl==0.5.0
       - run: scripts/check
