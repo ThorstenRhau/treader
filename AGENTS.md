@@ -59,6 +59,11 @@ outside its folder belongs here.
 
 - Do not run `rustup` or install software without asking.
 
+- The sources of the crates are on the Mac in
+  `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/<crate>-<version>/`.
+  Write that path out: Claude Code refuses to read after a `cd` to a path with
+  `*`.
+
 ## Who makes a change
 
 This applies to a session that the user starts in this folder. A subagent with
